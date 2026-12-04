@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -38,11 +39,13 @@ import jp.nananek.elaws.ui.screens.LawScreen
 import jp.nananek.elaws.ui.screens.LoginScreen
 import jp.nananek.elaws.ui.screens.SearchScreen
 import jp.nananek.elaws.ui.screens.SettingsScreen
+import jp.nananek.elaws.ui.screens.TagsScreen
 import jp.nananek.elaws.ui.theme.ElawsAccent
 import jp.nananek.elaws.ui.theme.ElawsBg
 import jp.nananek.elaws.ui.theme.ElawsMuted
 import jp.nananek.elaws.ui.viewmodel.AppViewModel
 import jp.nananek.elaws.ui.viewmodel.AuthUiState
+import jp.nananek.elaws.ui.viewmodel.TabsViewModel
 
 @Composable
 fun ElawsApp(app: AppViewModel) {
@@ -96,6 +99,7 @@ private fun MainNavigation(
     onLogout: () -> Unit,
 ) {
     val navController = rememberNavController()
+    val tabsViewModel: TabsViewModel = viewModel(factory = TabsViewModel.factory(repository))
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -138,8 +142,15 @@ private fun MainNavigation(
                 onOpenLaw = ::openLaw,
             )
         }
+        composable("tags") {
+            TagsScreen(
+                repository = repository,
+                onNavigate = ::navigateTopLevel,
+            )
+        }
         composable("settings") {
             SettingsScreen(
+                repository = repository,
                 session = session,
                 onNavigate = ::navigateTopLevel,
                 onLogout = onLogout,
@@ -172,6 +183,8 @@ private fun MainNavigation(
                 repository = repository,
                 lawId = lawId,
                 initialAnchor = anchor,
+                tabsViewModel = tabsViewModel,
+                onOpenLaw = { target -> openLaw(target, null) },
                 onBack = { navController.popBackStack() },
             )
         }

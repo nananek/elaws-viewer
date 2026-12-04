@@ -168,6 +168,56 @@ data class FoldersResponse(
 )
 
 @Serializable
+data class FolderCreateRequest(
+    val title: String,
+    val parentUuid: String? = null,
+    val order: Int? = null,
+)
+
+@Serializable
+data class FolderCreateResponse(
+    val folder: Folder,
+)
+
+@Serializable
+data class FolderRenameRequest(
+    val title: String,
+)
+
+@Serializable
+data class SetLawFolderRequest(
+    val path: String,
+)
+
+@Serializable
+data class TagPatchRequest(
+    val title: String,
+)
+
+@Serializable
+data class TagCreateRequest(
+    val lawNo: String,
+    val anchor: String,
+    val tagNumber: Int,
+)
+
+@Serializable
+data class UserTab(
+    val lawId: String,
+    val title: String,
+)
+
+@Serializable
+data class TabsResponse(
+    val tabs: List<UserTab> = emptyList(),
+)
+
+@Serializable
+data class PutTabsRequest(
+    val tabs: List<UserTab>,
+)
+
+@Serializable
 data class SearchHit(
     val lawId: String,
     val lawTitle: String,
@@ -258,4 +308,40 @@ data class OkResponse(
 data class ErrorResponse(
     val error: String? = null,
     val code: String? = null,
+)
+
+@Serializable
+data class MergeBucket(
+    val created: Int = 0,
+    val updated: Int = 0,
+    val skipped: Int = 0,
+)
+
+@Serializable
+data class MergeCount(
+    val updated: Int = 0,
+)
+
+@Serializable
+data class MergeStats(
+    val selections: MergeBucket = MergeBucket(),
+    val bookmarks: MergeBucket = MergeBucket(),
+    val tags: MergeBucket = MergeBucket(),
+    val tagEntities: MergeCount = MergeCount(),
+    val downloads: MergeBucket = MergeBucket(),
+    val organizables: MergeBucket = MergeBucket(),
+    val tabs: MergeCount = MergeCount(),
+    val errors: List<String> = emptyList(),
+)
+
+@Serializable
+data class ImportResponse(
+    val ok: Boolean = true,
+    val stats: MergeStats? = null,
+)
+
+@Serializable
+data class BackupResponse(
+    val ok: Boolean = true,
+    val path: String = "",
 )

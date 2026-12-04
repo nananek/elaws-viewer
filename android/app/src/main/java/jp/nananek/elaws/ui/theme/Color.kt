@@ -1,6 +1,7 @@
 package jp.nananek.elaws.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import jp.nananek.elaws.util.RevisionStatus
 
 val ElawsBg = Color(0xFFF7F4EE)
 val ElawsSurface = Color(0xFFFFFFFF)
@@ -41,3 +42,20 @@ val VisualStyles: List<HighlightStyle> = listOf(
 )
 
 fun styleFor(style: Int): HighlightStyle? = VisualStyles.firstOrNull { it.style == style }
+
+val RevisionStyles: Map<RevisionStatus, Pair<Color, Color>> = mapOf(
+    RevisionStatus.Current to (ElawsAccentSoft to ElawsAccentStrong),
+    RevisionStatus.Past to (ElawsSurfaceMuted to ElawsMuted),
+    RevisionStatus.Future to (Color(0xFFFBF1DC) to Color(0xFF6B4D13)),
+)
+
+fun tagColor(colorType: Int): Color = when (colorType) {
+    0 -> Color(0xFFF5EA84)
+    1 -> Color(0xFFCDED83)
+    2 -> Color(0xFFB5D3EB)
+    3 -> Color(0xFFEAADBC)
+    4 -> Color(0xFFCDB0E9)
+    5 -> Color(0xFFEFC07B)
+    6 -> Color(0xFF9AA0A6)
+    else -> Color(0xFFB4B2AF)
+}

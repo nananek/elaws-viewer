@@ -9,11 +9,16 @@ import jp.nananek.elaws.data.Bookmark
 import jp.nananek.elaws.data.BookmarkCreateRequest
 import jp.nananek.elaws.data.ElawsRepository
 import jp.nananek.elaws.data.LawBody
+import jp.nananek.elaws.data.PatchSelectionRequest
 import jp.nananek.elaws.data.SelectionCreateRequest
 import jp.nananek.elaws.data.SelectionObject
+import jp.nananek.elaws.data.Tag
+import jp.nananek.elaws.data.TagEntity
 import jp.nananek.elaws.util.LawDocument
-import jp.nananek.elaws.util.LawLine
+import jp.nananek.elaws.util.LawSelectionRange
+import jp.nananek.elaws.util.RevisionStatus
 import jp.nananek.elaws.util.buildLawDocument
+import jp.nananek.elaws.util.computeRevisionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +31,9 @@ data class LawUiState(
     val document: LawDocument? = null,
     val selections: List<SelectionObject> = emptyList(),
     val bookmarks: List<Bookmark> = emptyList(),
+    val tagEntities: List<TagEntity> = emptyList(),
+    val tags: List<Tag> = emptyList(),
+    val revisionStatus: RevisionStatus? = null,
     val error: String? = null,
     val message: String? = null,
 )
@@ -48,12 +56,24 @@ class LawViewModel(
                 val body = repository.lawBody(lawId)
                 val selections = repository.selections(lawId)
                 val bookmarks = repository.bookmarks(body.lawNum)
+                val tagsResponse = repository.tags(body.lawNum)
+                val siblings = repository.laws()
+                    .filter { it.lawNum == body.lawNum }
+                    .map { it.filename }
+                val revisionStatus = if (siblings.size > 1) {
+                    computeRevisionStatus(body.lawId, siblings)
+                } else {
+                    null
+                }
                 _state.value = LawUiState(
                     loading = false,
                     body = body,
                     document = buildLawDocument(body),
                     selections = selections,
                     bookmarks = bookmarks,
+                    tagEntities = tagsResponse.tagEntities,
+                    tags = tagsResponse.tags.orEmpty(),
+                    revisionStatus = revisionStatus,
                 )
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = e.message ?: "本文を取得できませんでした") }
@@ -61,27 +81,51 @@ class LawViewModel(
         }
     }
 
-    fun createHighlight(line: LawLine, style: Int) {
+    fun createHighlight(range: LawSelectionRange, style: Int) {
         val body = _state.value.body ?: return
-        if (!line.isSentence) return
         viewModelScope.launch {
             try {
                 repository.createSelection(
                     SelectionCreateRequest(
                         lawNo = body.lawNum,
                         style = style,
-                        row = line.row,
-                        startIndexInRow = 0,
-                        startAnchor = line.anchor,
-                        endAnchor = line.anchor,
-                        startString = line.text,
-                        startStringOccurrenceIndex = 0,
+                        row = range.row,
+                        startIndexInRow = range.startIndexInRow,
+                        startAnchor = range.startAnchor,
+                        endAnchor = range.endAnchor,
+                        startString = range.startString,
+                        startStringOccurrenceIndex = range.startStringOccurrenceIndex,
+                        endString = range.endString,
                     ),
                 )
-                val selections = repository.selections(lawId)
-                _state.update { it.copy(selections = selections, message = "ハイライトを保存しました") }
+                refreshSelections()
+                _state.update { it.copy(message = "ハイライトを保存しました") }
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "ハイライトを保存できませんでした") }
+            }
+        }
+    }
+
+    fun updateSelectionStyle(uuid: String, style: Int) {
+        viewModelScope.launch {
+            try {
+                repository.patchSelection(uuid, PatchSelectionRequest(style = style))
+                refreshSelections()
+                _state.update { it.copy(message = "色を変更しました") }
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "色を変更できませんでした") }
+            }
+        }
+    }
+
+    fun updateSelectionNotes(uuid: String, notes: String?) {
+        viewModelScope.launch {
+            try {
+                repository.patchSelection(uuid, PatchSelectionRequest(notes = notes))
+                refreshSelections()
+                _state.update { it.copy(message = "メモを保存しました") }
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "メモを保存できませんでした") }
             }
         }
     }
@@ -90,28 +134,28 @@ class LawViewModel(
         viewModelScope.launch {
             try {
                 repository.deleteSelection(uuid)
-                val selections = repository.selections(lawId)
-                _state.update { it.copy(selections = selections, message = "ハイライトを削除しました") }
+                refreshSelections()
+                _state.update { it.copy(message = "ハイライトを削除しました") }
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "削除できませんでした") }
             }
         }
     }
 
-    fun createBookmark(line: LawLine) {
+    fun createBookmark(range: LawSelectionRange) {
         val body = _state.value.body ?: return
         viewModelScope.launch {
             try {
                 repository.createBookmark(
                     BookmarkCreateRequest(
                         lawNo = body.lawNum,
-                        anchor = line.anchor,
-                        title = line.text.take(80),
-                        row = line.row,
+                        anchor = range.startAnchor,
+                        title = range.startString.take(80),
+                        row = range.row,
                     ),
                 )
-                val bookmarks = repository.bookmarks(body.lawNum)
-                _state.update { it.copy(bookmarks = bookmarks, message = "ブックマークを保存しました") }
+                refreshBookmarks()
+                _state.update { it.copy(message = "ブックマークを保存しました") }
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "ブックマークを保存できませんでした") }
             }
@@ -119,16 +163,66 @@ class LawViewModel(
     }
 
     fun deleteBookmark(uuid: String) {
-        val body = _state.value.body ?: return
         viewModelScope.launch {
             try {
                 repository.deleteBookmark(uuid)
-                val bookmarks = repository.bookmarks(body.lawNum)
-                _state.update { it.copy(bookmarks = bookmarks, message = "ブックマークを削除しました") }
+                refreshBookmarks()
+                _state.update { it.copy(message = "ブックマークを削除しました") }
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "削除できませんでした") }
             }
         }
+    }
+
+    fun applyTag(anchor: String, tagNumber: Int) {
+        val body = _state.value.body ?: return
+        viewModelScope.launch {
+            try {
+                repository.createTag(body.lawNum, anchor, tagNumber)
+                refreshTags()
+                _state.update { it.copy(message = "タグを付けました") }
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "タグを付けられませんでした") }
+            }
+        }
+    }
+
+    fun removeTag(uuid: String) {
+        viewModelScope.launch {
+            try {
+                repository.deleteTag(uuid)
+                refreshTags()
+                _state.update { it.copy(message = "タグを外しました") }
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "タグを外せませんでした") }
+            }
+        }
+    }
+
+    fun deleteLaw(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.deleteLaw(lawId)
+                onDeleted()
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "法令を削除できませんでした") }
+            }
+        }
+    }
+
+    private suspend fun refreshSelections() {
+        _state.update { it.copy(selections = repository.selections(lawId)) }
+    }
+
+    private suspend fun refreshBookmarks() {
+        val body = _state.value.body ?: return
+        _state.update { it.copy(bookmarks = repository.bookmarks(body.lawNum)) }
+    }
+
+    private suspend fun refreshTags() {
+        val body = _state.value.body ?: return
+        val response = repository.tags(body.lawNum)
+        _state.update { it.copy(tagEntities = response.tagEntities, tags = response.tags.orEmpty()) }
     }
 
     fun consumeMessage() {
