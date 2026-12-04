@@ -53,7 +53,8 @@ class LawBodyView(context: Context) : FrameLayout(context) {
         textView.setTextColor(ElawsInk.toArgb())
         textView.setBackgroundColor(ElawsBg.toArgb())
         textView.typeface = Typeface.SERIF
-        textView.setPadding(dp(20), dp(12), dp(20), dp(48))
+        // 下端はフローティングの条文ジャンプボタンに隠れないよう広めに取る。
+        textView.setPadding(dp(20), dp(12), dp(20), dp(112))
         textView.setTextIsSelectable(true)
         textView.isFocusable = true
         textView.isFocusableInTouchMode = true
