@@ -75,3 +75,13 @@ jobs:
 
       - name: Test (e2e)
         run: pnpm --filter @elaws/web run test:e2e
+
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-artifacts
+          path: |
+            web/test-results
+            web/playwright-report
+          if-no-files-found: ignore
