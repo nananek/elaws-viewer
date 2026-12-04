@@ -1,6 +1,22 @@
 import type { LawNode } from '@elaws/shared/types';
 import type { JSX } from 'react';
 
+function circledNumber(value: number): string {
+  if (value >= 1 && value <= 20) return String.fromCodePoint(0x2460 + value - 1);
+  if (value >= 21 && value <= 35) return String.fromCodePoint(0x3251 + value - 21);
+  if (value >= 36 && value <= 50) return String.fromCodePoint(0x32b1 + value - 36);
+  return `(${value})`;
+}
+
+/** e-Gov の項番号は全角数字（例: ２）なので半角に直して数値化する。 */
+function paragraphNumber(text: string): number | null {
+  const ascii = text
+    .trim()
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  const value = Number(ascii);
+  return Number.isInteger(value) ? value : null;
+}
+
 /**
  * Render a LawNode tree to React elements with data-anchor / data-row
  * attributes so that overlays and selection capture can locate positions.
@@ -94,7 +110,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor + '-cap'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="mb-0.5 text-sm text-muted"
+          className="mb-0.5 text-sm font-sans text-ink"
         >
           {n.text}
         </div>
@@ -113,15 +129,29 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
       );
 
     case 'paragraph': {
-      const numbered = (n.children ?? []).some((c) => c.kind === 'paragraphNum');
+      const children = n.children ?? [];
+      const numNode = children.find((c) => c.kind === 'paragraphNum');
+      const value = numNode ? paragraphNumber(numNode.text) : 1;
+      const number = value != null ? circledNumber(value) : (numNode?.text ?? '①');
       return (
         <div
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className={`law-paragraph my-2 ${numbered ? 'law-paragraph--numbered' : ''}`}
+          className="law-paragraph my-2"
         >
-          {(n.children ?? []).map((c) => renderNode(c))}
+          {numNode ? (
+            <span
+              data-anchor={numNode.anchor}
+              data-row={numNode.row}
+              className="law-paragraph-num"
+            >
+              {number}
+            </span>
+          ) : (
+            <span className="law-paragraph-num">{number}</span>
+          )}
+          {children.filter((c) => c.kind !== 'paragraphNum').map((c) => renderNode(c))}
         </div>
       );
     }
@@ -132,7 +162,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="mr-1 inline-block text-muted"
+          className="law-item-num text-ink"
         >
           {n.text}
         </span>
@@ -170,7 +200,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor + '-num'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="mr-1 text-muted"
+          className="law-item-num text-ink"
         >
           {n.text}
         </span>

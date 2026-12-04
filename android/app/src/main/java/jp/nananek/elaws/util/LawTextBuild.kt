@@ -7,6 +7,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
@@ -82,17 +83,6 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
         )
         applyBlockStyle(builder, kind, blockStart, blockEnd)
-        for (run in runs) {
-            if (run.start < blockStart || run.start >= blockEnd) continue
-            if (run.anchor.endsWith("/番号")) {
-                builder.setSpan(
-                    ForegroundColorSpan(ElawsMuted.toArgb()),
-                    run.start,
-                    run.end,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
-            }
-        }
         builder.append('\n')
     }
 
@@ -206,39 +196,35 @@ private fun buildParagraph(
     anchorOffsets: MutableMap<String, Int>,
 ) {
     anchorOffsets.putIfAbsent(node.anchor, 0)
-    val numbered = node.children.any { it.kind == "paragraphNum" }
+    val paragraphNum = node.children.firstOrNull { it.kind == "paragraphNum" }
+    // 六法では第1項にも①を付ける。原典の「２」などは丸数字へ変換する。
+    val number = paragraphNum?.let { circledNumber(it.text) } ?: circledNumber(1)
     val lead = mutableListOf<RunSpec>()
     val items = mutableListOf<LawNode>()
-    var spaceBeforeNext = false
+    var sentenceSeen = false
+    lead += RunSpec(
+        number,
+        paragraphNum?.anchor ?: node.anchor,
+        paragraphNum?.row ?: node.row,
+    )
     for (child in node.children) {
         when (child.kind) {
-            "paragraphNum" -> {
-                lead += RunSpec(child.text, child.anchor, child.row, muted = true)
-                spaceBeforeNext = true
-            }
+            "paragraphNum" -> Unit
             "sentence", "paragraphSentence" -> {
                 lead += RunSpec(
                     child.text,
                     child.anchor,
                     child.row,
                     isSentence = true,
-                    separatorBefore = spaceBeforeNext,
+                    separatorBefore = sentenceSeen,
                 )
-                spaceBeforeNext = false
+                sentenceSeen = true
             }
             "item" -> items += child
         }
     }
-    if (lead.isNotEmpty()) {
-        appendBlock(
-            node.anchor,
-            "paragraph",
-            if (numbered) 0f else 1f,
-            0f,
-            lead,
-            0,
-        )
-    }
+    // 丸数字は全角1字分なので、本文は行頭から続ける（字下げしない）。
+    appendBlock(node.anchor, "paragraph", 0f, 0f, lead, 0)
     for (item in items) walk(item, depth)
 }
 
@@ -252,17 +238,21 @@ private fun buildItem(
     anchorOffsets.putIfAbsent(node.anchor, 0)
     val own = mutableListOf<RunSpec>()
     val nested = mutableListOf<LawNode>()
+    var sentenceSeen = false
     for (child in node.children) {
         when (child.kind) {
             "item" -> nested += child
             "itemTitle" -> own += RunSpec(child.text, child.anchor, child.row, muted = true)
-            "itemSentence", "sentence" -> own += RunSpec(
-                child.text,
-                child.anchor,
-                child.row,
-                isSentence = true,
-                separatorBefore = own.isNotEmpty(),
-            )
+            "itemSentence", "sentence" -> {
+                own += RunSpec(
+                    child.text,
+                    child.anchor,
+                    child.row,
+                    isSentence = true,
+                    separatorBefore = sentenceSeen,
+                )
+                sentenceSeen = true
+            }
         }
     }
     if (own.isNotEmpty()) {
@@ -310,7 +300,12 @@ private fun applyBlockStyle(
             builder.setSpan(RelativeSizeSpan(1.2f), start, end, flags)
             builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
-        "articleCaption", "enactStatement" -> {
+        "articleCaption" -> {
+            // 六法の条文見出しはゴシック体で示す。
+            builder.setSpan(RelativeSizeSpan(0.95f), start, end, flags)
+            builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
+        }
+        "enactStatement" -> {
             builder.setSpan(RelativeSizeSpan(0.9f), start, end, flags)
             builder.setSpan(ForegroundColorSpan(ElawsMuted.toArgb()), start, end, flags)
         }
