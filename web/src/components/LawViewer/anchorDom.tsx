@@ -113,12 +113,13 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
       );
 
     case 'paragraph': {
+      const numbered = (n.children ?? []).some((c) => c.kind === 'paragraphNum');
       return (
         <div
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="my-2 pl-4"
+          className={`law-paragraph my-2 ${numbered ? 'law-paragraph--numbered' : ''}`}
         >
           {(n.children ?? []).map((c) => renderNode(c))}
         </div>
@@ -152,7 +153,12 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           data-anchor={n.anchor}
           data-row={n.row}
           data-depth={depth}
-          className={`${ITEM_INDENT[Math.min(depth, ITEM_INDENT.length - 1)]} my-1`}
+          className="law-item my-1"
+          style={{
+            // 号は本文より1字下げ、折り返しはさらに1字下げる（ぶら下げ）。
+            paddingLeft: `${(2 + depth) * 1}em`,
+            textIndent: '-1em',
+          }}
         >
           {withSentenceSpacers(n.children ?? [], depth + 1)}
         </div>
@@ -193,18 +199,6 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
       );
   }
 }
-
-/**
- * Hanging-indent padding per nesting depth. Block layout so nested
- * Subitems stack vertically (the `flex gap-2 pl-8` predecessor put them
- * side-by-side, which broke 会社法 2 条 3 号の 2 イ/ロ).
- */
-const ITEM_INDENT = [
-  'pl-8 -indent-4',
-  'pl-12 -indent-4',
-  'pl-16 -indent-4',
-  'pl-20 -indent-4',
-] as const;
 
 /**
  * Inside an `item`, insert a thin spacer between consecutive `itemSentence`
