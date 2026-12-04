@@ -6,7 +6,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? 'list' : 'html',
+  reporter: process.env.CI ? [['github'], ['list']] : 'html',
   use: {
     baseURL: 'http://localhost:4174',
     trace: 'on-first-retry',

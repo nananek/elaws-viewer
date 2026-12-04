@@ -1,7 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   REAL_KAISHA_LAW_ID, createMockState, installApiMocks,
 } from './fixtures.js';
+
+/**
+ * Inline spans can wrap. `boundingBox()` returns the union of every line box,
+ * so a wrapped definition starts at the left edge of a later line and makes the
+ * gap look negative. The visual gap belongs to the first line, so measure the
+ * first client rect instead.
+ */
+async function firstLineRect(locator: Locator) {
+  return locator.evaluate((el) => {
+    const rect = el.getClientRects()[0];
+    if (!rect) return null;
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
+}
 
 test.describe('会社法第二条 — itemSentence間スペース (regression: 「一 会社株式会社…」)', () => {
   test.beforeEach(async ({ page }) => {
@@ -20,16 +34,12 @@ test.describe('会社法第二条 — itemSentence間スペース (regression: �
     await expect(term).toHaveText('会社');
     await expect(def).toContainText('株式会社、合名会社');
 
-    // The two spans must NOT be visually adjacent — there must be a gap
-    // (the inserted　全角スペース). Measure right edge of term and left
-    // edge of def; gap should be >= ~3px.
-    const termBox = await term.boundingBox();
-    const defBox = await def.boundingBox();
-    if (!termBox || !defBox) throw new Error('rect missing');
-    // If they are on the same baseline, def.x should be > term.x+term.w + gap.
-    const sameLine = Math.abs(termBox.y - defBox.y) < 4;
-    if (sameLine) {
-      const gap = defBox.x - (termBox.x + termBox.width);
+    const termRect = await firstLineRect(term);
+    const defRect = await firstLineRect(def);
+    if (!termRect || !defRect) throw new Error('rect missing');
+    // If the definition starts on the same line, the 全角スペース must leave a gap.
+    if (Math.abs(termRect.y - defRect.y) < 4) {
+      const gap = defRect.x - (termRect.x + termRect.width);
       expect(gap).toBeGreaterThan(3);
     }
     // If wrapped to a new line, that's also fine — the spacer was rendered.
@@ -41,11 +51,11 @@ test.describe('会社法第二条 — itemSentence間スペース (regression: �
     const title = page.locator('[data-anchor="条2/項1/号1/番号"]');
     const term = page.locator('[data-anchor="条2/項1/号1/文1"]');
     await expect(title).toHaveText('一');
-    const tBox = await title.boundingBox();
-    const sBox = await term.boundingBox();
-    if (!tBox || !sBox) throw new Error('rect missing');
-    if (Math.abs(tBox.y - sBox.y) < 4) {
-      const gap = sBox.x - (tBox.x + tBox.width);
+    const titleRect = await firstLineRect(title);
+    const termRect = await firstLineRect(term);
+    if (!titleRect || !termRect) throw new Error('rect missing');
+    if (Math.abs(titleRect.y - termRect.y) < 4) {
+      const gap = termRect.x - (titleRect.x + titleRect.width);
       expect(gap).toBeGreaterThan(1);
     }
   });

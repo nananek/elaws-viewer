@@ -1,0 +1,155 @@
+package jp.nananek.elaws.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import jp.nananek.elaws.data.EgovLawItem
+import jp.nananek.elaws.data.ElawsRepository
+import jp.nananek.elaws.ui.components.ElawsCard
+import jp.nananek.elaws.ui.components.ElawsTextField
+import jp.nananek.elaws.ui.components.ElawsTopAppBar
+import jp.nananek.elaws.ui.components.ErrorBanner
+import jp.nananek.elaws.ui.components.LoadingState
+import jp.nananek.elaws.ui.components.PrimaryButton
+import jp.nananek.elaws.ui.theme.ElawsBg
+import jp.nananek.elaws.ui.theme.ElawsMuted
+import jp.nananek.elaws.ui.viewmodel.AddLawViewModel
+
+@Composable
+fun AddLawScreen(
+    repository: ElawsRepository,
+    onBack: () -> Unit,
+    onDownloaded: (lawId: String) -> Unit,
+) {
+    val vm: AddLawViewModel = viewModel(factory = AddLawViewModel.factory(repository))
+    val state by vm.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.downloadedLawId) {
+        val id = state.downloadedLawId
+        if (id != null) {
+            vm.clearDownloaded()
+            onDownloaded(id)
+        }
+    }
+
+    Scaffold(
+        containerColor = ElawsBg,
+        topBar = { ElawsTopAppBar("法令を追加", onBack = onBack) },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .windowInsetsPadding(WindowInsets.navigationBars),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                ElawsTextField(
+                    value = state.query,
+                    onValueChange = vm::onQueryChange,
+                    label = "法令名 (2文字以上)",
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Search, contentDescription = null, tint = ElawsMuted)
+                    },
+                )
+            }
+
+            if (state.loading) item { LoadingState() }
+
+            if (state.error != null) {
+                item { ErrorBanner(state.error!!) }
+            }
+
+            if (!state.loading && state.query.trim().length >= 2 && state.results.isEmpty() && state.error == null) {
+                item {
+                    Text(
+                        "一致する法令がありません",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ElawsMuted,
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    )
+                }
+            }
+
+            items(state.results, key = { it.revision_info.law_revision_id }) { item ->
+                ResultRow(
+                    item = item,
+                    downloading = state.downloading,
+                    onDownload = { vm.download(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(
+    item: EgovLawItem,
+    downloading: Boolean,
+    onDownload: () -> Unit,
+) {
+    ElawsCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                item.revision_info.law_title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                item.law_info.law_num,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ElawsMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            item.revision_info.amendment_enforcement_date?.let {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "$it 施行",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ElawsMuted,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                PrimaryButton(
+                    text = if (downloading) "取得中…" else "追加",
+                    onClick = onDownload,
+                    enabled = !downloading,
+                    modifier = Modifier.width(120.dp),
+                )
+            }
+        }
+    }
+}

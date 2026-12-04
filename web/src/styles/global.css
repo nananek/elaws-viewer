@@ -18,7 +18,9 @@
 
   --font-gothic: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "YuGothic",
     system-ui, -apple-system, sans-serif;
-  --font-mincho: var(--font-gothic);
+  /* Law text keeps the serif (明朝) reading texture; UI chrome stays gothic. */
+  --font-mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho",
+    "Noto Serif JP", serif;
 }
 
 :root {
@@ -177,6 +179,8 @@
   max-width: 65ch;
   margin-inline: auto;
   padding: 1.5rem 1rem 4rem;
+  font-family: var(--font-mincho);
+  font-feature-settings: normal;
   font-size: 1rem;
   line-height: 1.85;
 }

@@ -37,7 +37,7 @@ let serverProc: ChildProcess | null = null;
 let serverPort = 0;
 let workDir = '';
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 async function waitForHealth(port: number): Promise<void> {
   const deadline = Date.now() + 30_000;
@@ -55,6 +55,9 @@ async function waitForHealth(port: number): Promise<void> {
 
 test.describe('Realtime SSE sync across browser contexts (real backend)', () => {
   test.beforeAll(async () => {
+    // The first `go build` can take longer than Playwright's default 30s hook
+    // timeout on a cold module/build cache, especially on a fresh CI runner.
+    test.setTimeout(180_000);
     if (!GO_AVAILABLE) return;
     if (!existsSync(WEB_DIST_INDEX)) {
       throw new Error(

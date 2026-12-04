@@ -14,6 +14,8 @@
     "build": "pnpm --filter @elaws/web run build && mkdir -p bin && cd server && go build -trimpath -ldflags=\"-s -w\" -o ../bin/elaws ./cmd/elaws",
     "test": "cd server && go test ./... && pnpm --filter @elaws/web run test",
     "typecheck": "cd server && go vet ./... && pnpm --filter @elaws/web run typecheck",
+    "android:build": "cd android && ./gradlew :app:assembleDebug",
+    "android:test": "cd android && ./gradlew :app:testDebugUnitTest",
     "bootstrap": "cd server && go run ./cmd/elaws import-json ../storage/annotations.json"
   },
   "devDependencies": {

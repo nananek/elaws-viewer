@@ -51,3 +51,27 @@ web/blob-report/
 
 # Local Go build
 bin/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/release.jks
+android/keystore.properties
+android/captures/
+*.apk
+*.aab
+
+# F-Droid generated repository
+fdroid/keystore.jks
+fdroid/repo/*
+!fdroid/repo/.gitkeep
+fdroid/archive/
+fdroid/tmp/
+fdroid/unsigned/
+fdroid/.fdroidserver/
+public/
+
+# Audit / screenshot scratch
+.tmp/
