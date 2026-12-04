@@ -210,7 +210,7 @@ func (s *Store) migrate() error {
 		CREATE INDEX IF NOT EXISTS idx_law_sentences_body ON law_sentences(body);
 
 		INSERT OR IGNORE INTO schema_version(version) VALUES (4);
-		UPDATE schema_version SET version = 4;
+		DELETE FROM schema_version WHERE version <> 4;
 	`); err != nil {
 		return err
 	}
