@@ -132,6 +132,19 @@ test.describe('e-Gov HTML とビューアの条文構造', () => {
     expect(viewer).toEqual(egov);
   });
 
+  test('憲法: 目次から遠い条文へジャンプできる', async ({ page }) => {
+    const state = createMockState();
+    await installApiMocks(page, state);
+    await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
+    await page.waitForSelector('.law-article');
+
+    await page
+      .locator('nav[aria-label="目次"]')
+      .getByRole('button', { name: '第百条', exact: true })
+      .click();
+    await expect(page.locator('[data-anchor="条100"]')).toBeVisible();
+  });
+
   test('会社法: 第1条・第2条の号/細分を含む行構造が e-Gov と一致する', async ({ page }) => {
     const state = createMockState();
     await installApiMocks(page, state);
