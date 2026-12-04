@@ -1,57 +1,95 @@
 # elaws-viewer
 
 e-Gov 法令API v2 から日本の法令本文を取得し、ハイライト・下線・タグ・ブックマーク・メモを
-**Realm DB** で管理する個人用の Web 法令ビューア。Tailscale 内 LAN で常時稼働させ、
-PC・iPhone・iPad のブラウザから日常学習に使うことを想定。
+管理する個人用の法令ビューア。Tailscale 内 LAN で常時稼働させ、PC・iPhone・iPad・
+Android から使うことを想定しています。
 
-## 主な機能（MVP）
+## 主な機能
 
 - e-Gov 法令API v2 から法令を取得して構造化表示
-- 条文番号ジャンプ（"123" / "第百二十三条" / "2の7" を受け付け）
+- 条文番号ジャンプ（`123` / `第百二十三条` / `2の7` を受け付け）
 - 7色マーカー + 7色下線 + 暗記隠しグレーマーカー
 - ブックマーク（フォルダ整理）、タグ
-- 法令内検索・横断全文検索（SQLite FTS5）
+- 法令内検索・横断全文検索
 - タブで複数法令を同時に開く
 - オフライン PWA（ホーム画面追加可）
-- Realm DB のインポート/エクスポート
+- JSON エクスポート / インポート
+- 単一ユーザーのパスワード認証（Cookie + Bearer トークン）
 
 ## 動作環境
 
-- Node.js 22 LTS（`realm@20.x` のため）
+- Go 1.27（サーバー）
+- Node.js 22 LTS（Web のビルドのみ）
 - Docker（本番デプロイ）
-- ストレージ: 数十 MB 程度（法令 XML キャッシュ）
+- ストレージ: 数十 MB 程度（法令 XML / SQLite）
 
 ## 技術スタック
 
 | レイヤ | 採用 |
 |---|---|
-| サーバー | Hono (Node adapter) |
+| サーバー | Go 1.27 + 標準 `net/http` |
 | フロント | Vite + React 19 + TypeScript |
 | ルーティング | TanStack Router |
 | 状態管理 | TanStack Query + Zustand |
-| UI | Tailwind v4 + shadcn/ui |
-| 永続化 | Realm + SQLite (better-sqlite3, FTS5 trigram) |
-| XML | fast-xml-parser |
+| UI | Tailwind v4 |
+| 永続化 | SQLite (`modernc.org/sqlite`) |
+| XML | `encoding/xml` |
 | デプロイ | Docker + docker compose |
 
-## 開発
+## セットアップ
 
 ```bash
-# 依存
+# 依存（Web のビルド用）
 pnpm install
 
-# 開発サーバー（web=5173, server=3000 並走）
-pnpm dev
-
-# テスト
-pnpm test
+# 認証情報
+cp .env.example .env
+printf '%s' 'your-password' | (cd server && go run ./cmd/elaws hash-password)
+# 出力されたハッシュを .env の ELAWS_PASSWORD_HASH に貼る
 ```
+
+開発サーバー（Go=3000, Vite=5173）:
+
+```bash
+pnpm dev
+```
+
+Web は `http://localhost:5173`、API は `http://localhost:3000/api/v1` です。
+Vite が `/api` を Go サーバーへプロキシします。
+
+テスト:
+
+```bash
+pnpm test          # Go + Web unit
+pnpm typecheck     # Go vet + Web tsc
+pnpm --filter @elaws/web run test:e2e
+```
+
+## 認証
+
+`.env` の `ELAWS_USERNAME` と `ELAWS_PASSWORD_HASH` で単一ユーザー認証します。
+Web は HttpOnly Cookie、Android などのネイティブクライアントは Bearer トークンを使います。
+
+```bash
+# ログイン
+curl -sS -X POST http://localhost:3000/api/v1/auth/login \
+  -H 'content-type: application/json' \
+  -d '{"username":"me","password":"..."}'
+
+# 認証付きリクエスト
+curl -sS http://localhost:3000/api/v1/laws \
+  -H "Authorization: Bearer <token>"
+```
+
+詳細は [docs/api/android.md](docs/api/android.md) と
+[docs/api/openapi.yaml](docs/api/openapi.yaml) を参照してください。
 
 ## デプロイ
 
-ローカルでビルド:
-
 ```bash
+# storage をコンテナの UID 65532 から書き込めるようにする
+sudo chown -R 65532:65532 storage
+
 docker compose -f docker/docker-compose.yml up -d --build
 tailscale serve --bg --https=443 http://localhost:3000
 ```
@@ -63,27 +101,44 @@ docker pull ghcr.io/nananek/elaws-viewer:main
 docker run -d --restart unless-stopped \
   -p 127.0.0.1:3000:3000 \
   -v "$PWD/storage:/app/storage" \
+  --env-file .env \
   ghcr.io/nananek/elaws-viewer:main
 ```
 
-初回のみ、GitHub Web UI で Packages → `elaws-viewer` → Settings から
-公開可視性を `Public` に切り替えるか、Personal Access Token で `docker login ghcr.io`。
+## 旧 Realm データの移行
+
+以前の Node 実装は `storage/annotations.realm` にアノテーションを保存していました。
+現在は SQLite (`storage/cache.db`) を使います。既存データは一度だけ JSON に書き出して
+取り込めます。
+
+```bash
+cd realm-reader
+npm install
+node export-all.js ../storage/annotations.realm ../storage/annotations.json
+cd ..
+(cd server && go run ./cmd/elaws import-json ../storage/annotations.json)
+```
+
+法令本文のキャッシュと開いているタブは `storage/cache.db` にそのまま残るため、
+再ダウンロードは不要です。Realm の継続的な相互運用は行いません。
 
 ## キーボードショートカット
 
 | キー | 動作 |
 |---|---|
-| `?` | ヘルプ表示 / 非表示 |
-| `/` | 法令ビューアで条番号入力にフォーカス |
+| `?` | 法令名検索 |
+| `/` | 法令内テキスト検索 |
 | `g 数字 Enter` | 第N条にジャンプ (例 `g 400 Enter`) |
 | `g 数字 の 数字 Enter` | 枝条にジャンプ (例 `g 2 の 7 Enter` → 第2条の7) |
-| `Esc` | 入力解除 / ジャンプバッファ取消 |
+| `j / k` | 次/前の最小単位へフォーカス移動 |
+| `f / b` | 1ページ送り / 戻し |
+| `Esc` | 入力解除 / モーダルを閉じる |
 
 ## バックアップ
 
-サーバー起動中、毎日 03:00 JST に
-`storage/backups/annotations-YYYYMMDD.realm` を `writeCopyTo` で生成し、
-直近 14 日分を保持。手動実行は `curl -X POST http://localhost:3000/api/backup`。
+サーバー起動中、毎日 03:00 JST に `storage/backups/elaws-YYYYMMDD.db` を
+`VACUUM INTO` で生成し、直近 14 日分を保持します。
+手動実行は `curl -X POST http://localhost:3000/api/v1/backup`（認証必要）。
 
 ## ライセンス
 

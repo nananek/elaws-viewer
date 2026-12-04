@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { useAuth } from '../state/auth.js';
+import { Icon } from '../components/Icon.js';
 
 interface CountBucket {
   created?: number;
@@ -13,16 +15,18 @@ interface MergeStats {
   tagEntities: { updated: number };
   downloads: CountBucket;
   organizables: CountBucket;
+  tabs: { updated: number };
   errors: string[];
 }
 
 const ROW_LABELS: Array<{ key: keyof MergeStats; label: string }> = [
-  { key: 'selections', label: 'SelectionObject' },
-  { key: 'bookmarks', label: 'Bookmark' },
-  { key: 'tags', label: 'Tag' },
-  { key: 'tagEntities', label: 'TagEntity' },
-  { key: 'downloads', label: 'DownloadedLaw' },
-  { key: 'organizables', label: 'Organizable' },
+  { key: 'selections', label: 'ハイライト' },
+  { key: 'bookmarks', label: 'ブックマーク' },
+  { key: 'tags', label: 'タグ適用' },
+  { key: 'tagEntities', label: 'タグ定義' },
+  { key: 'downloads', label: '法令' },
+  { key: 'organizables', label: 'フォルダ' },
+  { key: 'tabs', label: '開いているタブ' },
 ];
 
 function formatBytes(n: number): string {
@@ -32,19 +36,22 @@ function formatBytes(n: number): string {
 }
 
 function formatRow(bucket: CountBucket | { updated: number }): string {
-  if (!('created' in bucket)) {
-    return `更新 ${bucket.updated}`;
-  }
-  const b = bucket as CountBucket;
-  return `新規 ${b.created ?? 0} / 更新 ${b.updated} / スキップ ${b.skipped ?? 0}`;
+  if (!('created' in bucket)) return `更新 ${bucket.updated}`;
+  return `新規 ${bucket.created ?? 0} / 更新 ${bucket.updated} / スキップ ${bucket.skipped ?? 0}`;
 }
 
 export function SettingsPage() {
+  const username = useAuth((s) => s.username);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [stats, setStats] = useState<MergeStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function logout() {
+    await useAuth.getState().logout();
+    window.location.reload();
+  }
 
   async function runImport() {
     if (!selectedFile) return;
@@ -52,11 +59,16 @@ export function SettingsPage() {
     setStats(null);
     setError(null);
     try {
-      const form = new FormData();
-      form.append('file', selectedFile);
-      const res = await fetch('/api/import/realm', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error ?? JSON.stringify(data));
+      const text = await selectedFile.text();
+      const bundle = JSON.parse(text) as unknown;
+      const res = await fetch('/api/import', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(bundle),
+      });
+      const data = (await res.json()) as { stats?: MergeStats; error?: string };
+      if (!res.ok) throw new Error(data.error ?? `${res.status} ${res.statusText}`);
       setStats(data.stats as MergeStats);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -66,35 +78,55 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-6 space-y-6">
-      <h1 className="heading-gothic text-2xl font-bold">設定 / Import-Export</h1>
+    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
+      <div>
+        <h1 className="text-2xl font-bold text-ink">設定</h1>
+        <p className="mt-1 text-base text-muted">アカウント、バックアップ、データの移行を管理します。</p>
+      </div>
 
-      <section className="border border-neutral-200 rounded p-4">
-        <h2 className="heading-gothic text-lg font-semibold mb-2">エクスポート</h2>
-        <p className="text-sm text-neutral-600 mb-3">
-          現在のハイライト・ブックマーク・タグ等を <code>.realm</code>{' '}
-          ファイルとしてダウンロードします。iOS アプリにそのまま取り込めます。
+      <section className="card p-5">
+        <h2 className="text-lg font-semibold text-ink">アカウント</h2>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-muted">ログイン中のユーザー</p>
+            <p className="text-base font-semibold text-ink">{username ?? '—'}</p>
+          </div>
+          <button type="button" onClick={logout} className="btn btn-secondary">
+            <Icon name="logout" size={18} />
+            ログアウト
+          </button>
+        </div>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="text-lg font-semibold text-ink">エクスポート</h2>
+        <p className="mt-1 text-base text-muted">
+          ハイライト・ブックマーク・タグ・フォルダ・法令一覧を JSON で保存します。
         </p>
-        <a
-          href="/api/export/realm"
-          className="inline-block px-4 py-2 rounded bg-ink text-paper text-sm hover:opacity-90"
-        >
-          annotations.realm をダウンロード
+        <a href="/api/export" className="btn btn-primary mt-4" download>
+          <Icon name="download" size={18} />
+          annotations.json をダウンロード
         </a>
       </section>
 
-      <section className="border border-neutral-200 rounded p-4">
-        <h2 className="heading-gothic text-lg font-semibold mb-2">インポート</h2>
-        <p className="text-sm text-neutral-600 mb-3">
-          アップロードした <code>.realm</code> の SelectionObject / Bookmark / Tag
-          / Organizable / DownloadedLaw を uuid 一致でマージし、{' '}
-          <code>updatedAt</code> の新しい方を優先します。既存データは上書きされず、
-          新しい行のみが取り込まれます。
+      <section className="card p-5">
+        <h2 className="text-lg font-semibold text-ink">インポート</h2>
+        <p className="mt-1 text-base text-muted">
+          JSON を読み込み、既存データとマージします。
         </p>
+
+        <details className="mt-3 text-sm text-muted">
+          <summary className="cursor-pointer font-medium text-ink">マージ規則</summary>
+          <p className="mt-2">
+            同じ ID の行は <code className="font-mono">updatedAt</code> が新しい方を優先します。
+            既存データは削除されません。
+          </p>
+        </details>
 
         <input
           ref={fileInputRef}
           type="file"
+          accept="application/json,.json"
           className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0] ?? null;
@@ -103,76 +135,79 @@ export function SettingsPage() {
             setError(null);
           }}
         />
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
-            className="px-4 py-2 rounded border border-neutral-300 bg-white text-sm hover:bg-neutral-50 disabled:opacity-50"
+            className="btn btn-secondary"
           >
+            <Icon name="upload" size={18} />
             ファイルを選ぶ
           </button>
           <button
             type="button"
             onClick={runImport}
             disabled={!selectedFile || importing}
-            className="px-4 py-2 rounded bg-ink text-paper text-sm hover:opacity-90 disabled:opacity-40"
+            className="btn btn-primary"
           >
             {importing ? 'マージ中…' : 'インポート実行'}
           </button>
           {selectedFile && (
-            <span className="text-sm text-neutral-600" data-testid="selected-file">
-              {selectedFile.name}{' '}
-              <span className="text-neutral-400">({formatBytes(selectedFile.size)})</span>
+            <span className="text-sm text-muted" data-testid="selected-file">
+              {selectedFile.name} ({formatBytes(selectedFile.size)})
             </span>
           )}
         </div>
 
         {importing && (
-          <p className="text-sm mt-3 text-neutral-600" role="status">
-            <span
-              aria-hidden
-              className="inline-block w-3 h-3 mr-2 rounded-full border-2 border-neutral-400 border-t-transparent animate-spin align-middle"
-            />
-            マージ中… 大きい Realm では数秒〜数十秒かかります。
-          </p>
+          <p className="mt-3 text-sm text-muted" role="status">マージ中… 大きいデータでは数秒かかります。</p>
         )}
 
         {error && (
-          <div
-            className="mt-3 border border-red-300 bg-red-50 text-red-700 text-sm rounded p-2"
-            role="alert"
-          >
+          <div className="mt-3 rounded-md border border-[#e3bdb8] bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
             {error}
           </div>
         )}
 
         {stats && (
           <div className="mt-4" data-testid="merge-result">
-            <h3 className="heading-gothic text-sm font-semibold mb-2">マージ結果</h3>
-            <dl className="text-sm font-mono grid grid-cols-[12rem_1fr] gap-y-1">
+            <h3 className="text-base font-semibold text-ink">マージ結果</h3>
+            <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
               {ROW_LABELS.map((row) => (
                 <div key={row.key} className="contents">
-                  <dt className="text-neutral-600">{row.label}</dt>
-                  <dd>{formatRow(stats[row.key] as CountBucket)}</dd>
+                  <dt className="text-muted">{row.label}</dt>
+                  <dd className="text-ink">{formatRow(stats[row.key] as CountBucket)}</dd>
                 </div>
               ))}
             </dl>
             {stats.errors.length > 0 && (
-              <div
-                className="mt-3 border border-red-300 bg-red-50 text-red-700 text-sm rounded p-2"
-                role="alert"
-              >
-                <p className="font-semibold mb-1">エラー {stats.errors.length} 件</p>
-                <ul className="list-disc pl-5 space-y-0.5">
-                  {stats.errors.map((msg, i) => (
-                    <li key={i}>{msg}</li>
-                  ))}
+              <div className="mt-3 rounded-md border border-[#e3bdb8] bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+                <p className="font-semibold">エラー {stats.errors.length} 件</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {stats.errors.map((msg, i) => <li key={i}>{msg}</li>)}
                 </ul>
               </div>
             )}
           </div>
         )}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="text-lg font-semibold text-ink">バックアップ</h2>
+        <p className="mt-1 text-base text-muted">
+          サーバーは毎日 03:00 JST に SQLite のスナップショットを保存し、直近 14 日分を保持します。
+        </p>
+        <button
+          type="button"
+          onClick={async () => {
+            const res = await fetch('/api/backup', { method: 'POST', credentials: 'same-origin' });
+            if (!res.ok) setError('バックアップに失敗しました');
+          }}
+          className="btn btn-secondary mt-4"
+        >
+          今すぐバックアップ
+        </button>
       </section>
     </div>
   );

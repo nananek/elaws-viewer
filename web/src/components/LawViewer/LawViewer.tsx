@@ -21,6 +21,7 @@ import { EditSelectionMenu } from './EditSelectionMenu.js';
 import { AnchorJumpModal } from '../AnchorJumpModal.js';
 import { InLawSearchModal } from '../InLawSearchModal.js';
 import { TabSwitcher } from '../TabSwitcher.js';
+import { Icon } from '../Icon.js';
 
 interface Props {
   body: LawBody;
@@ -155,7 +156,7 @@ export function LawViewer({ body }: Props) {
           t.tagName === 'TEXTAREA' ||
           t.isContentEditable);
       if (inField) return;
-      if (modalOpen) return; // let the modal own the keyboard
+      if (modalOpen || document.querySelector('dialog[open]')) return; // let the modal own the keyboard
 
       switch (e.key) {
         case '=':
@@ -337,62 +338,63 @@ export function LawViewer({ body }: Props) {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside className="w-72 border-r border-neutral-200 overflow-y-auto p-3 hidden md:block">
+      <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-border bg-surface p-4 md:block">
         <TocSidebar toc={toc} onJump={(a) => scrollToAnchor(contentRef.current, a)} />
       </aside>
 
       <section className="flex-1 overflow-y-auto scroll-pt-28" ref={contentRef}>
-        <div className="sticky top-0 bg-paper/95 backdrop-blur border-b border-neutral-200 px-4 py-2 flex flex-wrap items-baseline gap-3 z-10">
-          <h1 className="heading-gothic text-lg font-bold">{body.lawTitle}</h1>
-          {revisionStatus && (
-            <span
-              data-testid="revision-status-badge"
-              data-revision-status={revisionStatus}
-              className={`heading-gothic text-xs px-1.5 py-0.5 rounded border ${
-                revisionStatus === 'current'
-                  ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
-                  : revisionStatus === 'past'
-                    ? 'border-neutral-400 bg-neutral-100 text-neutral-700'
-                    : 'border-amber-400 bg-amber-50 text-amber-800'
-              }`}
-            >
-              {REVISION_STATUS_LABEL[revisionStatus]}
-            </span>
-          )}
-          <span className="text-xs text-neutral-500">{body.lawNum}</span>
-          {/* Buttons mirror the `/` and `=` shortcuts so the features are
-              reachable on touch devices (mobile PWA, iPad) that have no
-              physical keyboard. Without the search button, in-law text
-              search was `/`-only and unreachable on a phone. */}
-          <div className="ml-auto flex items-center gap-2">
-            <TabSwitcher currentLawId={body.lawId} />
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="text-sm px-3 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50"
-              title="法令内をテキスト検索 (/ キー)"
-            >
-              🔍 検索
-            </button>
-            <button
-              type="button"
-              onClick={() => setJumpOpen(true)}
-              className="text-sm px-3 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50"
-              title="条文番号ジャンプ (= キー)"
-            >
-              = 条文ジャンプ
-            </button>
+        <div className="sticky top-0 z-10 border-b border-border bg-bg px-4 py-3">
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="truncate text-lg font-bold text-ink">{body.lawTitle}</h1>
+              {revisionStatus && (
+                <span
+                  data-testid="revision-status-badge"
+                  data-revision-status={revisionStatus}
+                  className={`badge ${
+                    revisionStatus === 'current'
+                      ? 'badge-accent'
+                      : revisionStatus === 'past'
+                        ? 'badge-muted'
+                        : 'badge-warning'
+                  }`}
+                >
+                  {REVISION_STATUS_LABEL[revisionStatus]}
+                </span>
+              )}
+              <span className="text-sm text-muted">{body.lawNum}</span>
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <TabSwitcher currentLawId={body.lawId} />
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="btn btn-secondary btn-sm"
+                title="法令内をテキスト検索 (/ キー)"
+                data-testid="in-law-search-button"
+              >
+                <Icon name="search" size={16} />
+                <span className="hidden sm:inline">検索</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setJumpOpen(true)}
+                className="btn btn-secondary btn-sm"
+                title="条文番号ジャンプ (= キー)"
+                data-testid="anchor-jump-button"
+              >
+                <Icon name="keypad" size={16} />
+                <span className="hidden sm:inline">条文ジャンプ</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <article
-          ref={articleRef}
-          className="max-w-3xl mx-auto px-4 py-4 leading-loose text-[0.95rem]"
-        >
+        <article ref={articleRef} className="law-body">
           {body.nodes.map((n) => renderNode(n))}
         </article>
         {selectionsQuery.data && (
-          <div className="text-center text-xs text-neutral-500 py-2">
+          <div className="py-3 text-center text-sm text-muted">
             {selectionsQuery.data.count} 件のハイライト
           </div>
         )}

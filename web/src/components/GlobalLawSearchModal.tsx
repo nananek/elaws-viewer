@@ -3,10 +3,13 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { downloadLaw, fetchLaws, searchLawsRemote } from '../api/laws.js';
 import { useTabs } from '../state/tabs.js';
+import { Icon } from './Icon.js';
+import { Modal } from './Modal.js';
 
 interface Props {
+  open: boolean;
   onClose: () => void;
-  /** Optional override for "remote hit clicked" — used by AddLawModal in #6. */
+  /** Optional override for "remote hit clicked" — used by AddLawModal. */
   onRemoteHit?: (lawId: string, lawTitle: string) => void;
 }
 
@@ -18,7 +21,7 @@ interface Hit {
   enforcementDate?: string | null;
 }
 
-export function GlobalLawSearchModal({ onClose, onRemoteHit }: Props) {
+export function GlobalLawSearchModal({ open, onClose, onRemoteHit }: Props) {
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [active, setActive] = useState(0);
@@ -27,21 +30,27 @@ export function GlobalLawSearchModal({ onClose, onRemoteHit }: Props) {
   const tabs = useTabs((s) => s.tabs);
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    if (!open) {
+      setQ('');
+      setDebouncedQ('');
+      setActive(0);
+      return;
+    }
+    const t = window.setTimeout(() => inputRef.current?.focus(), 0);
+    return () => window.clearTimeout(t);
+  }, [open]);
 
-  // Debounce 300ms for remote search only
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQ(q.trim()), 300);
     return () => window.clearTimeout(t);
   }, [q]);
 
-  const lawsQuery = useQuery({ queryKey: ['laws'], queryFn: fetchLaws });
+  const lawsQuery = useQuery({ queryKey: ['laws'], queryFn: fetchLaws, enabled: open });
 
   const remoteQuery = useQuery({
     queryKey: ['laws', 'search', debouncedQ],
     queryFn: () => searchLawsRemote(debouncedQ),
-    enabled: debouncedQ.length >= 2,
+    enabled: open && debouncedQ.length >= 2,
     staleTime: 30_000,
   });
 
@@ -102,10 +111,6 @@ export function GlobalLawSearchModal({ onClose, onRemoteHit }: Props) {
       onClose();
       return;
     }
-    // Fallback when no AddLawModal handler is wired: download the default
-    // revision and navigate. The router currently always supplies onRemoteHit,
-    // so this branch is reachable only if a future caller mounts the modal
-    // standalone.
     void (async () => {
       const r = await downloadLaw(hit.lawId);
       void navigate({ to: '/law/$lawId', params: { lawId: r.lawId } });
@@ -137,71 +142,78 @@ export function GlobalLawSearchModal({ onClose, onRemoteHit }: Props) {
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="法令名検索"
-      className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh] bg-black/30"
-      onClick={onClose}
-      data-testid="global-search-modal"
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="global-search-title"
+      testId="global-search-modal"
+      className="max-w-xl"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-paper border border-neutral-300 rounded-md shadow-lg w-full max-w-xl"
-      >
+      <div className="dialog-header">
+        <h2 id="global-search-title" className="text-base font-bold text-ink">法令名検索</h2>
+        <button type="button" onClick={onClose} className="icon-btn ml-auto" aria-label="閉じる">
+          <Icon name="close" size={18} />
+        </button>
+      </div>
+
+      <div className="border-b border-border p-3">
+        <label htmlFor="global-search-input" className="sr-only">法令名</label>
         <input
+          id="global-search-input"
           ref={inputRef}
-          type="text"
+          type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="法令名で検索 (タブ / 既ダウンロード / e-Gov)"
-          className="block w-full px-4 py-3 text-base bg-transparent border-b border-neutral-200 focus:outline-none"
+          placeholder="タブ / 既ダウンロード / e-Gov から検索"
+          className="input"
           data-testid="global-search-input"
         />
+      </div>
 
-        <ul className="max-h-[50vh] overflow-y-auto" data-testid="global-search-results">
-          {hits.length === 0 && q.trim() && (
-            <li className="px-4 py-3 text-sm text-neutral-500">
-              {remoteQuery.isFetching ? '検索中…' : '一致なし'}
-            </li>
-          )}
-          {hits.map((h, i) => (
-            <li
-              key={`${h.kind}:${h.lawId}`}
+      <ul className="min-h-0 flex-1 overflow-y-auto divide-y divide-border" data-testid="global-search-results">
+        {hits.length === 0 && q.trim() && (
+          <li className="px-4 py-4 text-sm text-muted">
+            {remoteQuery.isFetching ? '検索中…' : '一致する法令がありません'}
+          </li>
+        )}
+        {hits.map((h, i) => (
+          <li key={`${h.kind}:${h.lawId}`}>
+            <button
+              type="button"
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(h)}
-              className={`px-4 py-2 cursor-pointer text-sm flex justify-between gap-3 items-baseline ${
-                i === active ? 'bg-neutral-100' : ''
+              className={`flex w-full items-baseline justify-between gap-3 px-4 py-3 text-left ${
+                i === active ? 'bg-accent-soft' : 'hover:bg-surface-muted'
               }`}
               data-testid={`hit-${h.kind}`}
             >
-              <div className="min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[0.65rem] uppercase text-neutral-400 tracking-wider">
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-2">
+                  <span className="badge badge-muted">
                     {h.kind === 'tab' && 'タブ'}
                     {h.kind === 'downloaded' && '既DL'}
                     {h.kind === 'remote' && 'e-Gov'}
                   </span>
-                  <span className="font-medium truncate">{h.title}</span>
-                </div>
+                  <span className="truncate font-semibold text-ink">{h.title}</span>
+                </span>
                 {h.lawNum && (
-                  <div className="text-xs text-neutral-500 truncate">
+                  <span className="mt-1 block text-sm text-muted">
                     {h.lawNum}
                     {h.enforcementDate && ` (${h.enforcementDate} 施行)`}
-                  </div>
+                  </span>
                 )}
-              </div>
-            </li>
-          ))}
-        </ul>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
 
-        <div className="px-4 py-2 text-xs text-neutral-500 border-t border-neutral-200 flex gap-3">
-          <span>↑↓ で選択</span>
-          <span>Enter で決定</span>
-          <span>Esc で閉じる</span>
-        </div>
+      <div className="flex flex-wrap gap-3 border-t border-border px-4 py-2 text-sm text-muted">
+        <span>↑↓ 選択</span>
+        <span>Enter 決定</span>
+        <span>Esc 閉じる</span>
       </div>
-    </div>
+    </Modal>
   );
 }

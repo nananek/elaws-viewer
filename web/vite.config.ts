@@ -31,9 +31,9 @@ export default defineConfig({
       manifest: {
         name: 'elaws-viewer',
         short_name: 'elaws',
-        description: '個人用 Web 法令ビューア',
-        theme_color: '#faf6ee',
-        background_color: '#faf6ee',
+        description: '個人用 法令ビューア',
+        theme_color: '#f7f4ee',
+        background_color: '#f7f4ee',
         display: 'standalone',
         start_url: '/',
         lang: 'ja',
@@ -63,9 +63,6 @@ export default defineConfig({
       },
     }),
   ],
-  optimizeDeps: {
-    exclude: ['realm', '@hono/node-server'],
-  },
   server: {
     port: 5173,
     host: true,

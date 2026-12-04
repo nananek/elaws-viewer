@@ -2,17 +2,19 @@
   "name": "elaws-viewer",
   "version": "0.0.0",
   "private": true,
-  "description": "個人用 Web 法令ビューア",
+  "description": "個人用 法令ビューア",
   "packageManager": "pnpm@11.3.0",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm -r --parallel run dev",
-    "build": "pnpm -r run build",
-    "test": "pnpm -r run test",
-    "typecheck": "pnpm -r run typecheck",
-    "bootstrap": "pnpm --filter @elaws/server run bootstrap"
+    "dev": "pnpm run dev:server & pnpm run dev:web",
+    "dev:server": "cd server && go run ./cmd/elaws",
+    "dev:web": "pnpm --filter @elaws/web run dev",
+    "build": "pnpm --filter @elaws/web run build && mkdir -p bin && cd server && go build -trimpath -ldflags=\"-s -w\" -o ../bin/elaws ./cmd/elaws",
+    "test": "cd server && go test ./... && pnpm --filter @elaws/web run test",
+    "typecheck": "cd server && go vet ./... && pnpm --filter @elaws/web run typecheck",
+    "bootstrap": "cd server && go run ./cmd/elaws import-json ../storage/annotations.json"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

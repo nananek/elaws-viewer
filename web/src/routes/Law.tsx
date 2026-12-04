@@ -46,17 +46,17 @@ export function LawPage() {
     useTabs.getState().open({ lawId, title: query.data.lawTitle });
   }, [lawId, query.data, tabsHydrated]);
 
-  if (query.isLoading) return <div className="p-6 text-sm">読み込み中…</div>;
+  if (query.isLoading) return <div className="p-6 text-base text-muted">読み込み中…</div>;
   if (downloading) {
     return (
-      <div className="p-6 text-sm">
+      <div className="p-6 text-base text-muted">
         e-Gov 法令API から取得中… ({lawId})
       </div>
     );
   }
   if (query.error && !notDownloaded) {
     return (
-      <div className="p-6 text-sm text-red-600">
+      <div className="p-6 text-base text-danger">
         エラー: {String(query.error)}
       </div>
     );

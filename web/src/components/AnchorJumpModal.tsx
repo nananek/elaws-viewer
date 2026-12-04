@@ -7,6 +7,8 @@ import {
   hasMultipleParagraphs,
   hasItemsForParagraph,
 } from './anchorStructure.js';
+import { Icon } from './Icon.js';
+import { Modal } from './Modal.js';
 
 type FieldKey = 'article' | 'of' | 'paragraph' | 'item';
 const FIELD_LABEL: Record<FieldKey, string> = {
@@ -186,20 +188,10 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
   const dotHint = nextOfCurrent ? FIELD_LABEL[nextOfCurrent] : '';
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="条文番号ジャンプ"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30"
-      onClick={onClose}
-      data-testid="anchor-jump-modal"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-paper border-t sm:border border-neutral-300 sm:rounded-md shadow-lg w-full sm:max-w-sm p-4 space-y-3"
-      >
+    <Modal open onClose={onClose} label="条文番号ジャンプ" testId="anchor-jump-modal" className="max-w-sm">
+      <div className="space-y-3 p-4">
         <div
-          className="heading-gothic text-xl text-center py-2 min-h-[2.5rem]"
+          className="min-h-[2.5rem] py-2 text-center text-xl font-semibold text-ink"
           data-testid="natural-label"
         >
           {renderNaturalLabel(vals, active, confirmed)}
@@ -212,15 +204,11 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
               row4: 1 2 3 E (spans 2 rows; label dynamic)
               row5: 0 (spans 2 cols) . E
             ` +` is aliased to `.` (next-field advance) — same action, two physical keys. */}
-        <div
-          className="grid grid-cols-4 grid-rows-5 gap-2 text-lg font-mono select-none"
-          data-testid="keypad"
-        >
-          {/* row 1: top right backspace + close */}
+        <div className="grid grid-cols-4 grid-rows-5 gap-2 font-mono text-lg select-none" data-testid="keypad">
           <button
             type="button"
             onClick={backspace}
-            className="col-start-3 row-start-1 bg-white border border-neutral-300 rounded min-h-12 py-2 hover:bg-neutral-50 text-sm"
+            className="col-start-3 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
             aria-label="一文字削除"
           >
             ⌫
@@ -228,70 +216,65 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="col-start-4 row-start-1 bg-white border border-neutral-300 rounded min-h-12 py-2 hover:bg-neutral-50 text-sm"
+            className="col-start-4 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
             aria-label="閉じる"
           >
-            ×
+            <Icon name="close" size={18} className="mx-auto" />
           </button>
 
-          {/* digits 7-9, 4-6, 1-3 — explicit grid placement so Tailwind keeps the classes */}
           {DIGIT_BTNS.map(({ d, cls }) => (
             <button
               key={d}
               type="button"
               onClick={() => appendDigit(d)}
-              className={`bg-white border border-neutral-300 rounded min-h-12 py-2 hover:bg-neutral-50 ${cls}`}
+              className={`min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted ${cls}`}
             >
               {d}
             </button>
           ))}
 
-          {/* + spans rows 2-3, col 4 — alias for . (advance) */}
           <button
             type="button"
             onClick={advance}
             disabled={!dotEnabled}
-            className="col-start-4 row-start-2 row-span-2 bg-white border border-neutral-300 rounded min-h-12 hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed text-sm flex flex-col items-center justify-center"
+            className="col-start-4 row-span-2 row-start-2 flex min-h-12 flex-col items-center justify-center rounded-md border border-border bg-surface text-sm text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
             data-testid="plus-btn"
             title="次のフィールドへ ( + or . )"
           >
             <span>+</span>
-            {dotHint && <span className="text-xs text-neutral-500 mt-0.5">→ {dotHint}</span>}
+            {dotHint && <span className="mt-0.5 text-xs text-muted">→ {dotHint}</span>}
           </button>
 
-          {/* 0 spans cols 1-2, row 5 */}
           <button
             type="button"
             onClick={() => appendDigit('0')}
-            className="col-start-1 col-span-2 row-start-5 bg-white border border-neutral-300 rounded min-h-12 py-2 hover:bg-neutral-50"
+            className="col-span-2 col-start-1 row-start-5 min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted"
           >
             0
           </button>
 
-          {/* . at col 3 row 5 — same action as + */}
           <button
             type="button"
             onClick={advance}
             disabled={!dotEnabled}
-            className="col-start-3 row-start-5 bg-white border border-neutral-300 rounded min-h-12 py-2 hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="col-start-3 row-start-5 min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
             data-testid="dot-btn"
             title="次のフィールドへ ( . or + )"
           >
             .
           </button>
 
-          {/* Enter spans rows 4-5, col 4 */}
           <button
             type="button"
             onClick={pressEnter}
-            className="col-start-4 row-start-4 row-span-2 bg-ink text-paper border border-ink rounded min-h-12 hover:opacity-90 text-sm flex items-center justify-center"
+            className="col-span-1 col-start-4 row-span-2 row-start-4 flex min-h-12 items-center justify-center rounded-md bg-accent text-sm font-semibold text-white hover:bg-accent-strong"
             data-testid="enter-btn"
           >
             {enterLabel}
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

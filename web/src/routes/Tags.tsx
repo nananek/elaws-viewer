@@ -9,7 +9,7 @@ const COLOR_BY_TYPE: Record<number, string> = {
   2: STYLE_MAP[2]!.hex,
   3: STYLE_MAP[3]!.hex,
   4: STYLE_MAP[4]!.hex,
-  5: STYLE_MAP[11]!.hex, // orange
+  5: STYLE_MAP[11]!.hex,
   6: '#9aa0a6',
   7: '#b4b2af',
 };
@@ -31,53 +31,51 @@ export function TagsPage() {
   });
 
   return (
-    <div className="max-w-2xl mx-auto p-6">
-      <h1 className="heading-gothic text-2xl font-bold mb-4">タグ</h1>
-      <p className="text-sm text-neutral-500 mb-4">
-        タグは条文の anchor に種類だけ付ける機能（マーカーとは別）。8 つ固定。
-      </p>
-      <ul className="space-y-2">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-bold text-ink">タグ</h1>
+      <p className="mt-1 text-base text-muted">条文の位置に付ける分類です。8 つ固定で名前を変更できます。</p>
+
+      <ul className="mt-6 divide-y divide-border rounded-md border border-border bg-surface">
         {tagsQ.data?.tagEntities.map((t) => (
-          <li
-            key={t.tagNumber}
-            className="flex items-center gap-3 border border-neutral-200 rounded p-2"
-          >
+          <li key={t.tagNumber} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span
-              className="w-5 h-5 rounded-full shrink-0"
+              className="h-5 w-5 shrink-0 rounded-full ring-1 ring-black/10"
               style={{ background: COLOR_BY_TYPE[t.colorType] ?? '#888' }}
-              title={`colorType=${t.colorType}`}
+              aria-hidden="true"
             />
-            <span className="text-xs text-neutral-500 w-12">#{t.tagNumber}</span>
+            <span className="w-10 shrink-0 font-mono text-sm text-muted">#{t.tagNumber}</span>
             {editing === t.tagNumber ? (
-              <>
+              <form
+                className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateMutation.mutate({ tagNumber: t.tagNumber, title: draft });
+                }}
+              >
+                <label htmlFor={`tag-${t.tagNumber}`} className="sr-only">タグ名</label>
                 <input
+                  id={`tag-${t.tagNumber}`}
                   autoFocus
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  className="flex-1 px-2 py-1 border border-neutral-300 rounded bg-white"
+                  className="input max-w-xs"
                 />
-                <button
-                  type="button"
-                  onClick={() => updateMutation.mutate({ tagNumber: t.tagNumber, title: draft })}
-                  className="text-sm px-2 py-1 rounded border border-neutral-300 hover:bg-neutral-100"
-                >
-                  保存
-                </button>
+                <button type="submit" className="btn btn-primary btn-sm">保存</button>
                 <button
                   type="button"
                   onClick={() => { setEditing(null); setDraft(''); }}
-                  className="text-xs text-neutral-500 hover:underline"
+                  className="btn btn-ghost btn-sm"
                 >
                   取消
                 </button>
-              </>
+              </form>
             ) : (
               <>
-                <span className="flex-1">{t.title}</span>
+                <span className="min-w-0 flex-1 font-medium text-ink">{t.title}</span>
                 <button
                   type="button"
                   onClick={() => { setEditing(t.tagNumber); setDraft(t.title); }}
-                  className="text-xs text-neutral-500 hover:underline"
+                  className="btn btn-secondary btn-sm"
                 >
                   名前変更
                 </button>

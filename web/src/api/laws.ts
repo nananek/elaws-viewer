@@ -54,6 +54,6 @@ export function fetchLawRevisions(
   lawNumOrId: string,
 ): Promise<EgovSearchResponse> {
   return apiGet<EgovSearchResponse>(
-    `/api/laws/revisions/${encodeURIComponent(lawNumOrId)}`,
+    `/api/law-revisions/${encodeURIComponent(lawNumOrId)}`,
   );
 }

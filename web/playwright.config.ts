@@ -11,6 +11,11 @@ export default defineConfig({
     baseURL: 'http://localhost:4174',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
+    // Local/CI escape hatch: use a system Chromium when Playwright's bundled
+    // browser download is unavailable.
+    launchOptions: process.env.CHROMIUM_PATH
+      ? { executablePath: process.env.CHROMIUM_PATH }
+      : undefined,
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
@@ -24,5 +29,11 @@ export default defineConfig({
     url: 'http://localhost:4174',
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    env: {
+      // Keep the version-handshake spec deterministic even when the local
+      // checkout has no `git` binary (Vite would otherwise embed "dev", and
+      // the banner intentionally suppresses dev-vs-dev comparisons).
+      APP_VERSION: process.env.APP_VERSION ?? 'test-client-version',
+    },
   },
 });

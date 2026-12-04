@@ -10,14 +10,12 @@ test.describe('Phase 10 PR C — navigation cleanup (#8 #9)', () => {
     await installApiMocks(page, state);
   });
 
-  test('header has only 法令一覧 and 設定 (検索/ブックマーク/タグ removed)', async ({ page }) => {
+  test('header exposes all primary destinations', async ({ page }) => {
     await page.goto('/');
     const header = page.locator('header').first();
-    await expect(header.getByRole('link', { name: '法令一覧' })).toBeVisible();
-    await expect(header.getByRole('link', { name: '設定' })).toBeVisible();
-    await expect(header.getByRole('link', { name: '検索' })).toHaveCount(0);
-    await expect(header.getByRole('link', { name: 'ブックマーク' })).toHaveCount(0);
-    await expect(header.getByRole('link', { name: 'タグ' })).toHaveCount(0);
+    for (const name of ['法令一覧', '横断検索', 'ブックマーク', 'タグ', '設定']) {
+      await expect(header.getByRole('link', { name })).toBeVisible();
+    }
   });
 
   test('LawViewer no longer renders ★ ブックマーク FAB', async ({ page }) => {
@@ -239,16 +237,16 @@ test.describe('Phase 10 PR C — Settings UI rewrite (#10)', () => {
   test('Settings page selecting a file enables インポート実行 and shows the name', async ({ page }) => {
     await page.goto('/settings');
     await page.locator('input[type="file"]').setInputFiles({
-      name: 'sample.realm',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from('Tdata-bytes'.repeat(64), 'utf8'),
+      name: 'sample.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ version: 1 }), 'utf8'),
     });
-    await expect(page.getByTestId('selected-file')).toContainText('sample.realm');
+    await expect(page.getByTestId('selected-file')).toContainText('sample.json');
     await expect(page.getByRole('button', { name: 'インポート実行' })).toBeEnabled();
   });
 
   test('Settings page renders MergeStats result after a successful import', async ({ page }) => {
-    await page.route('**/api/import/realm', (r) =>
+    await page.route('**/api/import', (r) =>
       r.fulfill({
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -261,6 +259,7 @@ test.describe('Phase 10 PR C — Settings UI rewrite (#10)', () => {
             tagEntities: { updated: 0 },
             downloads: { created: 2, updated: 1, skipped: 0 },
             organizables: { created: 0, updated: 0, skipped: 0 },
+            tabs: { updated: 0 },
             errors: [],
           },
         }),
@@ -269,17 +268,17 @@ test.describe('Phase 10 PR C — Settings UI rewrite (#10)', () => {
 
     await page.goto('/settings');
     await page.locator('input[type="file"]').setInputFiles({
-      name: 'data.realm',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from('x'.repeat(256), 'utf8'),
+      name: 'data.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ version: 1 }), 'utf8'),
     });
     await page.getByRole('button', { name: 'インポート実行' }).click();
 
     const result = page.getByTestId('merge-result');
     await expect(result).toBeVisible();
     await expect(result).toContainText('新規 12 / 更新 3 / スキップ 47');
-    await expect(result).toContainText('SelectionObject');
-    await expect(result).toContainText('Bookmark');
+    await expect(result).toContainText('ハイライト');
+    await expect(result).toContainText('ブックマーク');
   });
 });
 
@@ -289,10 +288,10 @@ test.describe('Phase 10 PR C — Home + AddLawModal + FolderTree (#6)', () => {
     await installApiMocks(page, state);
   });
 
-  test('Home page renders + 法令を追加 button and the (empty) folder tree', async ({ page }) => {
+  test('Home page renders + 法令を追加 button and the empty state', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('add-law-button')).toBeVisible();
-    await expect(page.getByTestId('folder-tree')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'まだ法令がありません' })).toBeVisible();
   });
 
   test('Clicking + 法令を追加 opens AddLawModal', async ({ page }) => {

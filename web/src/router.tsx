@@ -18,6 +18,15 @@ import { ShortcutHelp } from './components/ShortcutHelp.js';
 import { UpdateBanner } from './components/UpdateBanner.js';
 import { GlobalLawSearchModal } from './components/GlobalLawSearchModal.js';
 import { AddLawModal } from './components/AddLawModal.js';
+import { Icon } from './components/Icon.js';
+
+const NAV = [
+  { to: '/', label: '法令一覧', icon: 'book' as const },
+  { to: '/search', label: '横断検索', icon: 'search' as const },
+  { to: '/bookmarks', label: 'ブックマーク', icon: 'bookmark' as const },
+  { to: '/tags', label: 'タグ', icon: 'tag' as const },
+  { to: '/settings', label: '設定', icon: 'settings' as const },
+];
 
 const rootRoute = createRootRoute({
   component: function RootLayout() {
@@ -25,19 +34,15 @@ const rootRoute = createRootRoute({
     const [addOpen, setAddOpen] = useState<{ initialQuery: string } | null>(null);
 
     // `?` opens the global law-name search modal when no input is focused.
-    // (Was `/` before — that key is now in-law text search inside LawViewer.
-    // The shortcut-help modal moved to the `g/` chord — see ShortcutHelp.)
     useEffect(() => {
       function onKey(e: KeyboardEvent) {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
-        if (e.defaultPrevented) return; // chord listener (g/) may have eaten this
+        if (e.defaultPrevented) return;
         const t = e.target as HTMLElement | null;
         const inField =
           t &&
-          (t.tagName === 'INPUT' ||
-            t.tagName === 'TEXTAREA' ||
-            t.isContentEditable);
-        if (e.key === '?' && !inField) {
+          (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+        if (e.key === '?' && !inField && !document.querySelector('dialog[open]')) {
           e.preventDefault();
           setSearchOpen(true);
         }
@@ -47,54 +52,66 @@ const rootRoute = createRootRoute({
     }, []);
 
     return (
-      // Fixed-height app shell: the window itself never scrolls (overflow
-      // -hidden + h-screen). Only `main` scrolls. This is what keeps the
-      // header + tab strip pinned: previously the column was `min-h-screen`
-      // and the law viewer's `h-[calc(100vh-3rem)]` ignored the tab bar's
-      // height, so the body grew past the viewport and the WINDOW gained a
-      // scrollbar. A 条文ジャンプ (scrollIntoView) then scrolled that window,
-      // sliding the chrome off-screen — manual inner-scroll didn't, which
-      // is why only jumps lost the tabs. With a fixed shell, scrollIntoView
-      // can only move the inner scroll region.
-      <div className="h-screen flex flex-col overflow-hidden">
+      <div className="flex h-screen flex-col overflow-hidden bg-bg">
         <UpdateBanner />
-        <header className="shrink-0 border-b border-neutral-200 px-4 py-2 flex items-center gap-4">
-          <Link
-            to="/"
-            className="heading-gothic font-bold text-ink hover:underline"
-          >
-            elaws-viewer
-          </Link>
-          <nav className="heading-gothic text-sm text-neutral-600 flex gap-3">
-            <Link to="/" className="hover:underline">法令一覧</Link>
-            <Link to="/settings" className="hover:underline">設定</Link>
-          </nav>
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="ml-auto text-xs text-neutral-500 hover:text-ink border border-neutral-200 rounded px-2 py-0.5"
-            title="法令名検索 ( ? )"
-          >
-            ? 検索
-          </button>
+        <header className="shrink-0 border-b border-border bg-surface">
+          <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-3 px-3 py-2 sm:gap-4 sm:px-6">
+            <Link to="/" className="flex shrink-0 items-center gap-2 text-ink">
+              <span className="grid h-9 w-9 place-items-center rounded-md bg-accent text-white">
+                <Icon name="book" size={20} />
+              </span>
+              <span className="hidden text-base font-bold tracking-tight sm:inline">
+                elaws-viewer
+              </span>
+            </Link>
+
+            <nav
+              aria-label="メインナビゲーション"
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
+            >
+              {NAV.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-sm font-medium text-muted hover:bg-surface-muted hover:text-ink"
+                  activeProps={{ className: 'bg-accent-soft text-accent-strong' }}
+                  activeOptions={{ exact: item.to === '/' }}
+                >
+                  <Icon name={item.icon} size={16} />
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </nav>
+
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="btn btn-secondary btn-sm shrink-0"
+              title="法令名検索 ( ? )"
+              aria-label="法令名検索"
+            >
+              <Icon name="search" size={16} />
+              <span className="hidden md:inline">検索</span>
+            </button>
+          </div>
         </header>
+
         <LawTabs />
-        <main className="flex-1 min-h-0 overflow-y-auto">
+        <main className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
+
         <ShortcutHelp />
-        {searchOpen && (
-          <GlobalLawSearchModal
-            onClose={() => setSearchOpen(false)}
-            onRemoteHit={(_lawId, title) => setAddOpen({ initialQuery: title })}
-          />
-        )}
-        {addOpen && (
-          <AddLawModal
-            onClose={() => setAddOpen(null)}
-            initialQuery={addOpen.initialQuery}
-          />
-        )}
+        <GlobalLawSearchModal
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          onRemoteHit={(_lawId, title) => setAddOpen({ initialQuery: title })}
+        />
+        <AddLawModal
+          open={addOpen !== null}
+          initialQuery={addOpen?.initialQuery ?? ''}
+          onClose={() => setAddOpen(null)}
+        />
       </div>
     );
   },
@@ -140,7 +157,12 @@ const settingsRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  homeRoute, lawRoute, searchRoute, bookmarksRoute, tagsRoute, settingsRoute,
+  homeRoute,
+  lawRoute,
+  searchRoute,
+  bookmarksRoute,
+  tagsRoute,
+  settingsRoute,
 ]);
 
 export const router = createRouter({

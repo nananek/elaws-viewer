@@ -149,7 +149,14 @@ export function startTabsSync(): void {
       const seen = new Set(serverTabs.map((t) => t.lawId));
       const localOnly = local.filter((t) => !seen.has(t.lawId));
       const merged = [...serverTabs, ...localOnly];
-      useTabs.setState({ tabs: merged, hydrated: true });
+      // Keep the existing array when hydration changes nothing. A new array
+      // would trip the mutation subscriber below and schedule a redundant PUT,
+      // which can land after a concurrent change and clobber it.
+      useTabs.setState((s) =>
+        sameTabs(s.tabs, merged)
+          ? { hydrated: true }
+          : { tabs: merged, hydrated: true },
+      );
     })
     .catch((e) => {
       // Offline — keep whatever persist restored from localStorage.

@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { searchGlobal } from '../api/search.js';
-import { fetchLaws } from '../api/laws.js';
 
 export function SearchPage() {
   const [q, setQ] = useState('');
@@ -13,13 +12,6 @@ export function SearchPage() {
     return () => clearTimeout(t);
   }, [q]);
 
-  const lawsQ = useQuery({ queryKey: ['laws'], queryFn: fetchLaws });
-
-  const lawIdByLawNum = new Map<string, string>();
-  for (const l of lawsQ.data?.laws ?? []) {
-    lawIdByLawNum.set(l.lawNum, l.filename);
-  }
-
   const search = useQuery({
     queryKey: ['search', 'global', debounced],
     queryFn: () => searchGlobal(debounced),
@@ -27,47 +19,56 @@ export function SearchPage() {
   });
 
   return (
-    <div className="max-w-3xl mx-auto p-6">
-      <h1 className="heading-gothic text-2xl font-bold mb-4">横断検索</h1>
-      <input
-        autoFocus
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="キーワード (2文字以上)…"
-        className="w-full px-3 py-2 border border-neutral-300 rounded mb-3 bg-white"
-      />
-      {search.isFetching && <p className="text-sm text-neutral-500">検索中…</p>}
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-bold text-ink">横断検索</h1>
+      <p className="mt-1 text-base text-muted">ダウンロード済みの法令本文からキーワードを探します。</p>
+
+      <form role="search" className="mt-6" onSubmit={(e) => e.preventDefault()}>
+        <label htmlFor="global-query" className="label">キーワード</label>
+        <input
+          id="global-query"
+          type="search"
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="2文字以上で入力"
+          className="input"
+        />
+      </form>
+
+      {search.isFetching && <p className="mt-4 text-base text-muted" role="status">検索中…</p>}
+
       {search.data && (
-        <>
-          <p className="text-sm text-neutral-500 mb-2">
-            {search.data.count} 件
-          </p>
-          <ul className="space-y-2">
-            {search.data.hits.map((h, i) => {
-              // Search returns lawId already; if not match, fall back to lawTitle
-              const targetLawId = h.lawId;
-              return (
-                <li key={`${h.lawId}-${i}`} className="border border-neutral-200 rounded p-3">
+        <div className="mt-6">
+          <p className="text-sm text-muted">{search.data.count} 件</p>
+          {search.data.count === 0 ? (
+            <div className="card mt-3 px-5 py-10 text-center text-base text-muted">
+              一致する条文がありません。
+            </div>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {search.data.hits.map((h, i) => (
+                <li key={`${h.lawId}-${i}`}>
                   <Link
                     to="/law/$lawId"
-                    params={{ lawId: targetLawId }}
+                    params={{ lawId: h.lawId }}
                     search={{ at: h.anchor }}
-                    className="block hover:underline"
+                    className="card block px-5 py-4 hover:border-accent hover:bg-accent-soft/30"
                   >
-                    <div className="text-xs text-neutral-500 mb-1">
-                      {h.lawTitle} · {h.anchor}
+                    <div className="mb-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
+                      <span className="font-medium text-ink">{h.lawTitle}</span>
+                      <span>{h.anchor}</span>
                     </div>
                     <div
-                      className="text-sm leading-relaxed"
-                      // FTS snippet returns <mark> already
+                      className="text-base leading-relaxed text-ink [&_mark]:rounded [&_mark]:bg-accent-soft [&_mark]:px-0.5"
                       dangerouslySetInnerHTML={{ __html: h.snippet }}
                     />
                   </Link>
                 </li>
-              );
-            })}
-          </ul>
-        </>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

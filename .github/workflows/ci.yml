@@ -7,9 +7,22 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: server/go.sum
+
+      - name: Go test
+        working-directory: server
+        run: go test ./...
+
+      - name: Go vet
+        working-directory: server
+        run: go vet ./...
 
       - uses: pnpm/action-setup@v4
         with:
@@ -21,24 +34,17 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
 
-      - name: Install native build deps (for realm / better-sqlite3)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3 make g++
-
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm -r run typecheck
+      - name: Typecheck web
+        run: pnpm --filter @elaws/web run typecheck
 
-      - name: Test (unit)
-        run: pnpm -r run test --if-present || pnpm --filter @elaws/shared test
+      - name: Test web (unit)
+        run: pnpm --filter @elaws/web run test
 
-      - name: Build
-        run: |
-          pnpm --filter @elaws/web run build
-          pnpm --filter @elaws/server run build
+      - name: Build web
+        run: pnpm --filter @elaws/web run build
 
       - name: Cache Playwright browsers
         uses: actions/cache@v4

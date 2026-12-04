@@ -43,3 +43,11 @@ dist/
 *.tsbuildinfo
 coverage/
 web/.vite/
+
+# Playwright
+web/test-results/
+web/playwright-report/
+web/blob-report/
+
+# Local Go build
+bin/
