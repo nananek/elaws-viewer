@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -327,6 +328,7 @@ fun ElawsBottomBar(
         BottomItem("home", "法令", Icons.Outlined.MenuBook, currentRoute, onNavigate)
         BottomItem("search", "検索", Icons.Outlined.Search, currentRoute, onNavigate)
         BottomItem("bookmarks", "ブックマーク", Icons.Outlined.BookmarkBorder, currentRoute, onNavigate)
+        BottomItem("tags", "タグ", Icons.Outlined.Label, currentRoute, onNavigate)
         BottomItem("settings", "設定", Icons.Outlined.Settings, currentRoute, onNavigate)
     }
 }

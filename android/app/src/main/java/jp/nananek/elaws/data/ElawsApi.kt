@@ -1,10 +1,12 @@
 package jp.nananek.elaws.data
 
+import kotlinx.serialization.json.JsonObject
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -39,6 +41,15 @@ interface ElawsApi {
     @GET("laws/{lawId}/body")
     suspend fun lawBody(@Path("lawId") lawId: String): LawBody
 
+    @DELETE("laws/{lawId}")
+    suspend fun deleteLaw(@Path("lawId") lawId: String): OkResponse
+
+    @PATCH("laws/{filename}/parent")
+    suspend fun setLawFolder(
+        @Path("filename") filename: String,
+        @Body body: SetLawFolderRequest,
+    ): OkResponse
+
     @GET("laws/{lawId}/selections")
     suspend fun selections(@Path("lawId") lawId: String): SelectionsResponse
 
@@ -66,8 +77,38 @@ interface ElawsApi {
     @GET("tags")
     suspend fun tags(@Query("lawNo") lawNo: String? = null): TagsResponse
 
+    @PATCH("tags/{tagNumber}")
+    suspend fun patchTag(
+        @Path("tagNumber") tagNumber: Int,
+        @Body body: TagPatchRequest,
+    ): OkResponse
+
+    @POST("tags/applications")
+    suspend fun createTag(@Body body: TagCreateRequest): UuidResponse
+
+    @DELETE("tags/applications/{uuid}")
+    suspend fun deleteTag(@Path("uuid") uuid: String): OkResponse
+
     @GET("folders")
     suspend fun folders(): FoldersResponse
+
+    @POST("folders")
+    suspend fun createFolder(@Body body: FolderCreateRequest): FolderCreateResponse
+
+    @PATCH("folders/{uuid}")
+    suspend fun renameFolder(
+        @Path("uuid") uuid: String,
+        @Body body: FolderRenameRequest,
+    ): OkResponse
+
+    @DELETE("folders/{uuid}")
+    suspend fun deleteFolder(@Path("uuid") uuid: String): OkResponse
+
+    @GET("tabs")
+    suspend fun tabs(): TabsResponse
+
+    @PUT("tabs")
+    suspend fun putTabs(@Body body: PutTabsRequest): OkResponse
 
     @GET("search/global")
     suspend fun searchGlobal(
@@ -81,4 +122,13 @@ interface ElawsApi {
         @Query("q") q: String,
         @Query("limit") limit: Int = 50,
     ): SearchResponse
+
+    @GET("export")
+    suspend fun exportBundle(): JsonObject
+
+    @POST("import")
+    suspend fun importBundle(@Body bundle: JsonObject): ImportResponse
+
+    @POST("backup")
+    suspend fun backup(): BackupResponse
 }

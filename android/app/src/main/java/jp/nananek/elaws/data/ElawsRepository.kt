@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonObject
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -111,6 +112,14 @@ class ElawsRepository(
 
     suspend fun lawBody(lawId: String): LawBody = call { it.lawBody(lawId) }
 
+    suspend fun deleteLaw(lawId: String) {
+        call { it.deleteLaw(lawId) }
+    }
+
+    suspend fun setLawFolder(filename: String, path: String) {
+        call { it.setLawFolder(filename, SetLawFolderRequest(path)) }
+    }
+
     suspend fun searchLaws(query: String): List<EgovLawItem> = call {
         it.searchLaws(query, 30).laws
     }
@@ -155,7 +164,37 @@ class ElawsRepository(
         it.tags(lawNo)
     }
 
+    suspend fun updateTagTitle(tagNumber: Int, title: String) {
+        call { it.patchTag(tagNumber, TagPatchRequest(title)) }
+    }
+
+    suspend fun createTag(lawNo: String, anchor: String, tagNumber: Int): String = call {
+        it.createTag(TagCreateRequest(lawNo, anchor, tagNumber)).uuid
+    }
+
+    suspend fun deleteTag(uuid: String) {
+        call { it.deleteTag(uuid) }
+    }
+
     suspend fun folders(): List<Folder> = call { it.folders().folders }
+
+    suspend fun createFolder(title: String, parentUuid: String?, order: Int? = null): Folder = call {
+        it.createFolder(FolderCreateRequest(title, parentUuid, order)).folder
+    }
+
+    suspend fun renameFolder(uuid: String, title: String) {
+        call { it.renameFolder(uuid, FolderRenameRequest(title)) }
+    }
+
+    suspend fun deleteFolder(uuid: String) {
+        call { it.deleteFolder(uuid) }
+    }
+
+    suspend fun tabs(): List<UserTab> = call { it.tabs().tabs }
+
+    suspend fun putTabs(tabs: List<UserTab>) {
+        call { it.putTabs(PutTabsRequest(tabs)) }
+    }
 
     suspend fun searchGlobal(query: String): List<SearchHit> = call {
         it.searchGlobal(query, 50).hits
@@ -164,4 +203,13 @@ class ElawsRepository(
     suspend fun searchInLaw(lawId: String, query: String): List<SearchHit> = call {
         it.searchInLaw(lawId, query, 50).hits
     }
+
+    suspend fun exportBundleJson(): String = call { it.exportBundle().toString() }
+
+    suspend fun importBundleJson(json: String): MergeStats? = call {
+        val bundle = ApiClient.json.parseToJsonElement(json).jsonObject
+        it.importBundle(bundle).stats
+    }
+
+    suspend fun backup(): String = call { it.backup().path }
 }

@@ -1,0 +1,191 @@
+package jp.nananek.elaws.ui.components
+
+import android.content.Context
+import android.graphics.Typeface
+import android.util.TypedValue
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import jp.nananek.elaws.data.LawBody
+import jp.nananek.elaws.data.SelectionObject
+import jp.nananek.elaws.ui.theme.ElawsBg
+import jp.nananek.elaws.ui.theme.ElawsInk
+import jp.nananek.elaws.util.LawSelectionAction
+import jp.nananek.elaws.util.LawSelectionRange
+import jp.nananek.elaws.util.LawTextBuild
+import jp.nananek.elaws.util.applyHighlightSpans
+import jp.nananek.elaws.util.buildLawText
+
+class LawBodyView(context: Context) : FrameLayout(context) {
+    private val scrollView = ScrollView(context)
+    private val textView = TextView(context)
+    private var build: LawTextBuild? = null
+    private var renderKey: String? = null
+
+    var onSelectionAction: ((LawSelectionRange, LawSelectionAction) -> Unit)? = null
+
+    init {
+        layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        scrollView.isFillViewport = true
+        addView(
+            scrollView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        scrollView.addView(textView)
+        configure()
+    }
+
+    private fun configure() {
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        textView.setLineSpacing(0f, 1.85f)
+        textView.setTextColor(ElawsInk.toArgb())
+        textView.setBackgroundColor(ElawsBg.toArgb())
+        textView.typeface = Typeface.SERIF
+        textView.setPadding(dp(20), dp(12), dp(20), dp(48))
+        textView.setTextIsSelectable(true)
+        textView.isFocusable = true
+        textView.isFocusableInTouchMode = true
+        textView.breakStrategy = android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
+        textView.hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+        textView.setCustomSelectionActionModeCallback(object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                menu?.add(Menu.NONE, MENU_HIGHLIGHT, 1, "ハイライト")
+                menu?.add(Menu.NONE, MENU_BOOKMARK, 2, "ブックマーク")
+                menu?.add(Menu.NONE, MENU_TAG, 3, "タグ")
+                return true
+            }
+
+            override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean = true
+
+            override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean {
+                val action = when (item?.itemId) {
+                    MENU_HIGHLIGHT -> LawSelectionAction.Highlight
+                    MENU_BOOKMARK -> LawSelectionAction.Bookmark
+                    MENU_TAG -> LawSelectionAction.Tag
+                    else -> return false
+                }
+                val range = selectionRange() ?: return false
+                onSelectionAction?.invoke(range, action)
+                mode?.finish()
+                return true
+            }
+
+            override fun onDestroyActionMode(mode: ActionMode?) = Unit
+        })
+    }
+
+    fun render(
+        body: LawBody,
+        selections: List<SelectionObject>,
+        revealHidden: Boolean,
+        density: Density,
+    ) {
+        val key = buildString {
+            append(body.lawId)
+            append('|').append(revealHidden)
+            for (s in selections) {
+                append('|').append(s.uuid).append(':').append(s.style)
+                append(':').append(s.startAnchor).append(':').append(s.startIndexInRow)
+                append(':').append(s.startString).append(':').append(s.endAnchor)
+                append(':').append(s.endString).append(':').append(s.isDeleted)
+            }
+        }
+        if (key == renderKey) return
+        val built = buildLawText(body, density)
+        applyHighlightSpans(built, selections, revealHidden)
+        build = built
+        textView.text = built.text
+        textView.setTextIsSelectable(true)
+        renderKey = key
+    }
+
+    fun scrollToAnchor(anchor: String) {
+        val offsets = build?.anchorOffsets ?: return
+        var current = anchor
+        var offset: Int? = offsets[current]
+        while (offset == null) {
+            val parent = current.substringBeforeLast('/', missingDelimiterValue = "")
+            if (parent.isEmpty() || parent == current) break
+            current = parent
+            offset = offsets[current]
+        }
+        val target = offset ?: return
+        textView.post {
+            val layout = textView.layout ?: return@post
+            val line = layout.getLineForOffset(target)
+            scrollView.smoothScrollTo(0, layout.getLineTop(line) + textView.paddingTop)
+        }
+    }
+
+    private fun selectionRange(): LawSelectionRange? {
+        val built = build ?: return null
+        val start = textView.selectionStart
+        val end = textView.selectionEnd
+        if (start < 0 || end <= start) return null
+        val runs = built.runs
+        val startRun = runs.firstOrNull { start in it.start until it.end }
+            ?: runs.firstOrNull { it.start >= start }
+            ?: return null
+        val endRun = runs.firstOrNull { (end - 1) in it.start until it.end }
+            ?: runs.lastOrNull { it.start < end }
+            ?: startRun
+        var selected = textView.text.subSequence(start, end).toString()
+        // 選択が run 間の区切り（全角スペースや改行）から始まった場合は、
+        // 先頭の区切りを落として run の文字列に揃える。
+        var startIndex = start - startRun.start
+        if (startIndex < 0) {
+            val skip = -startIndex
+            if (selected.length <= skip) return null
+            selected = selected.substring(skip)
+            startIndex = 0
+        }
+        if (selected.isBlank()) return null
+        startIndex = startIndex.coerceIn(0, startRun.text.length)
+        val sameAnchor = startRun.anchor == endRun.anchor
+        val prefix = startRun.text.take(startIndex)
+        val occurrence = if (sameAnchor) countOccurrences(prefix, selected) else 0
+        return LawSelectionRange(
+            startAnchor = startRun.anchor,
+            endAnchor = endRun.anchor,
+            row = startRun.row,
+            startIndexInRow = startIndex,
+            startString = selected,
+            endString = if (!sameAnchor) selected.takeLast(12) else null,
+            startStringOccurrenceIndex = occurrence,
+        )
+    }
+
+    private fun countOccurrences(haystack: String, needle: String): Int {
+        if (needle.isEmpty()) return 0
+        var count = 0
+        var from = 0
+        while (true) {
+            val idx = haystack.indexOf(needle, from)
+            if (idx < 0) break
+            count++
+            from = idx + needle.length
+        }
+        return count
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val MENU_HIGHLIGHT = 1
+        private const val MENU_BOOKMARK = 2
+        private const val MENU_TAG = 3
+    }
+}

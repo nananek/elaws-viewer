@@ -5,22 +5,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +44,7 @@ import jp.nananek.elaws.ui.theme.ElawsBg
 import jp.nananek.elaws.ui.theme.ElawsMuted
 import jp.nananek.elaws.ui.viewmodel.AddLawViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddLawScreen(
     repository: ElawsRepository,
@@ -66,8 +69,7 @@ fun AddLawScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .windowInsetsPadding(WindowInsets.navigationBars),
+                .padding(padding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -83,10 +85,7 @@ fun AddLawScreen(
             }
 
             if (state.loading) item { LoadingState() }
-
-            if (state.error != null) {
-                item { ErrorBanner(state.error!!) }
-            }
+            if (state.error != null) item { ErrorBanner(state.error!!) }
 
             if (!state.loading && state.query.trim().length >= 2 && state.results.isEmpty() && state.error == null) {
                 item {
@@ -103,8 +102,78 @@ fun AddLawScreen(
                 ResultRow(
                     item = item,
                     downloading = state.downloading,
-                    onDownload = { vm.download(item) },
+                    onDownloadCurrent = { vm.download(item) },
+                    onOtherRevisions = { vm.showRevisions(item) },
                 )
+            }
+        }
+    }
+
+    val revisionsFor = state.revisionsFor
+    if (revisionsFor != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = vm::hideRevisions,
+            sheetState = sheetState,
+            containerColor = ElawsBg,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Text(
+                    "他の版を追加",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+                Text(
+                    revisionsFor.revision_info.law_title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = ElawsMuted,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                when {
+                    state.loadingRevisions -> LoadingState()
+                    state.revisions.isEmpty() -> Text(
+                        "改正版が見つかりません",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ElawsMuted,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    )
+                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+                        items(state.revisions, key = { it.revision_info.law_revision_id }) { revision ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        revision.revision_info.law_revision_id,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        revision.revision_info.amendment_enforcement_date
+                                            ?.let { "$it 施行" } ?: "施行日不明",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ElawsMuted,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(
+                                    onClick = {
+                                        vm.download(
+                                            revisionsFor,
+                                            revision.revision_info.law_revision_id,
+                                        )
+                                    },
+                                    enabled = !state.downloading,
+                                ) { Text("この版を追加") }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -114,7 +183,8 @@ fun AddLawScreen(
 private fun ResultRow(
     item: EgovLawItem,
     downloading: Boolean,
-    onDownload: () -> Unit,
+    onDownloadCurrent: () -> Unit,
+    onOtherRevisions: () -> Unit,
 ) {
     ElawsCard {
         Column(Modifier.fillMaxWidth()) {
@@ -134,20 +204,19 @@ private fun ResultRow(
             )
             item.revision_info.amendment_enforcement_date?.let {
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    "$it 施行",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ElawsMuted,
-                )
+                Text("$it 施行", style = MaterialTheme.typography.bodyMedium, color = ElawsMuted)
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onOtherRevisions, enabled = !downloading) {
+                    Text("他の版を見る")
+                }
                 Spacer(Modifier.weight(1f))
                 PrimaryButton(
-                    text = if (downloading) "取得中…" else "追加",
-                    onClick = onDownload,
+                    text = if (downloading) "取得中…" else "現行最新を追加",
+                    onClick = onDownloadCurrent,
                     enabled = !downloading,
-                    modifier = Modifier.width(120.dp),
+                    modifier = Modifier.width(180.dp),
                 )
             }
         }

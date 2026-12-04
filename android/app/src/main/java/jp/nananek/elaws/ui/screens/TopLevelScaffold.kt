@@ -15,12 +15,14 @@ fun TopLevelScaffold(
     title: String,
     onNavigate: (String) -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         containerColor = ElawsBg,
         topBar = { ElawsTopAppBar(title = title, actions = actions) },
         bottomBar = { ElawsBottomBar(currentRoute, onNavigate) },
+        snackbarHost = snackbarHost,
         content = content,
     )
 }

@@ -19,7 +19,10 @@ data class AddLawUiState(
     val query: String = "",
     val loading: Boolean = false,
     val downloading: Boolean = false,
+    val loadingRevisions: Boolean = false,
     val results: List<EgovLawItem> = emptyList(),
+    val revisionsFor: EgovLawItem? = null,
+    val revisions: List<EgovLawItem> = emptyList(),
     val downloadedLawId: String? = null,
     val error: String? = null,
 )
@@ -32,7 +35,7 @@ class AddLawViewModel(
     private var searchJob: Job? = null
 
     fun onQueryChange(value: String) {
-        _state.update { it.copy(query = value, error = null) }
+        _state.update { it.copy(query = value, error = null, revisionsFor = null, revisions = emptyList()) }
         searchJob?.cancel()
         val query = value.trim()
         if (query.length < 2) {
@@ -51,13 +54,38 @@ class AddLawViewModel(
         }
     }
 
-    fun download(item: EgovLawItem) {
+    fun showRevisions(item: EgovLawItem) {
+        _state.update { it.copy(revisionsFor = item, loadingRevisions = true, revisions = emptyList(), error = null) }
+        viewModelScope.launch {
+            try {
+                val key = item.law_info.law_num.ifBlank { item.law_info.law_id }
+                val revisions = repository.lawRevisions(key)
+                    .sortedByDescending { it.revision_info.amendment_enforcement_date.orEmpty() }
+                _state.update { it.copy(loadingRevisions = false, revisions = revisions) }
+            } catch (e: Exception) {
+                _state.update { it.copy(loadingRevisions = false, error = e.message ?: "改正版を取得できませんでした") }
+            }
+        }
+    }
+
+    fun hideRevisions() {
+        _state.update { it.copy(revisionsFor = null, revisions = emptyList()) }
+    }
+
+    fun download(item: EgovLawItem, revisionId: String? = null) {
         if (_state.value.downloading) return
         viewModelScope.launch {
             _state.update { it.copy(downloading = true, error = null) }
             try {
-                val response = repository.downloadLaw(item.law_info.law_id)
-                _state.update { it.copy(downloading = false, downloadedLawId = response.lawId) }
+                val response = repository.downloadLaw(item.law_info.law_id, revisionId)
+                _state.update {
+                    it.copy(
+                        downloading = false,
+                        downloadedLawId = response.lawId,
+                        revisionsFor = null,
+                        revisions = emptyList(),
+                    )
+                }
             } catch (e: Exception) {
                 _state.update { it.copy(downloading = false, error = e.message ?: "ダウンロードできませんでした") }
             }
