@@ -11,7 +11,8 @@ import (
 	"github.com/nananek/elaws-viewer/server/internal/model"
 )
 
-const ParserVersion = 2
+// Increment when the parsed shape changes. Cached law bodies are re-parsed on read.
+const ParserVersion = 3
 
 type xnode struct {
 	Name     string
