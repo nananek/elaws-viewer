@@ -94,7 +94,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 tailscale serve --bg --https=443 http://localhost:3000
 ```
 
-GHCR の事前ビルド済みイメージを使う場合 (`main` 追従 / マルチアーキ amd64+arm64):
+GHCR の事前ビルド済みイメージを使う場合 (`main` 追従 / linux/amd64):
 
 ```bash
 docker pull ghcr.io/nananek/elaws-viewer:main
