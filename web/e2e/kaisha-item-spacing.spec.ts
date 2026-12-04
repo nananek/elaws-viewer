@@ -45,7 +45,7 @@ test.describe('会社法第二条 — itemSentence間スペース (regression: �
     // If wrapped to a new line, that's also fine — the spacer was rendered.
   });
 
-  test('itemTitle (「一」) の本文はぶら下げ位置（1字右）に揃う', async ({ page }) => {
+  test('itemTitle (「一」) の本文は号番号 + 全角スペースの位置に揃う', async ({ page }) => {
     await page.goto(`/law/${REAL_KAISHA_LAW_ID}`);
     await page.locator('[data-anchor="条2/項1/号1"]').waitFor({ state: 'visible' });
     const title = page.locator('[data-anchor="条2/項1/号1/番号"]');
@@ -55,10 +55,11 @@ test.describe('会社法第二条 — itemSentence間スペース (regression: �
     const termRect = await firstLineRect(term);
     if (!titleRect || !termRect) throw new Error('rect missing');
     if (Math.abs(titleRect.y - termRect.y) < 4) {
-      // 号番号は1字下げ、本文はその1字右（= 折り返し位置）から始まる。
+      // e-Gov の item 行は「一　会社…」。番号の1字 + 全角スペース1字ぶん
+      // 右から本文が始まる（e-Gov の実測値も 32px / 16px フォント）。
       const offset = termRect.x - titleRect.x;
-      expect(offset).toBeGreaterThanOrEqual(14);
-      expect(offset).toBeLessThanOrEqual(18);
+      expect(offset).toBeGreaterThanOrEqual(30);
+      expect(offset).toBeLessThanOrEqual(34);
     }
   });
 });

@@ -462,7 +462,7 @@ function buildToc(nodes: LawNode[]): TocEntry[] {
     else if (n.kind === 'article') {
       const caption = (n.children ?? []).find((c) => c.kind === 'articleCaption');
       const title = (n.children ?? []).find((c) => c.kind === 'articleTitle');
-      const text = [title?.text, caption?.text].filter(Boolean).join(' ');
+      const text = [title?.text, caption?.text].filter(Boolean).join('　');
       out.push({ anchor: n.anchor, text, level: 'article' });
     }
     for (const c of n.children ?? []) walk(c);

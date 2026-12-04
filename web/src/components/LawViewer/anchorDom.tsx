@@ -1,20 +1,74 @@
 import type { LawNode } from '@elaws/shared/types';
 import type { JSX } from 'react';
 
-function circledNumber(value: number): string {
-  if (value >= 1 && value <= 20) return String.fromCodePoint(0x2460 + value - 1);
-  if (value >= 21 && value <= 35) return String.fromCodePoint(0x3251 + value - 21);
-  if (value >= 36 && value <= 50) return String.fromCodePoint(0x32b1 + value - 36);
-  return `(${value})`;
+function splitParentheticals(text: string): Array<{ text: string; paren: boolean }> {
+  const out: Array<{ text: string; paren: boolean }> = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '（') {
+      if (depth === 0) {
+        if (i > start) out.push({ text: text.slice(start, i), paren: false });
+        start = i;
+      }
+      depth++;
+    } else if (ch === '）' && depth > 0) {
+      depth--;
+      if (depth === 0) {
+        out.push({ text: text.slice(start, i + 1), paren: true });
+        start = i + 1;
+      }
+    }
+  }
+  if (start < text.length) {
+    out.push({ text: text.slice(start), paren: false });
+  }
+  return out;
 }
 
-/** e-Gov の項番号は全角数字（例: ２）なので半角に直して数値化する。 */
-function paragraphNumber(text: string): number | null {
-  const ascii = text
-    .trim()
-    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
-  const value = Number(ascii);
-  return Number.isInteger(value) ? value : null;
+/**
+ * Render running text. Parenthetical segments (（…）) are Gothic, muted and
+ * slightly smaller; the rest inherits the Mincho body face. Text nodes are
+ * split, but their concatenation is unchanged so selection offsets stay valid.
+ */
+function renderInlineText(text: string): JSX.Element[] {
+  return splitParentheticals(text).map((part, i) =>
+    part.paren ? (
+      <span key={`p-${i}`} className="law-paren">
+        {part.text}
+      </span>
+    ) : (
+      <span key={`t-${i}`}>{part.text}</span>
+    ),
+  );
+}
+
+function renderParagraphContent(n: LawNode): JSX.Element[] {
+  return (n.children ?? [])
+    .filter((c) => c.kind !== 'paragraphNum' && c.kind !== 'item')
+    .map((c) => renderNode(c));
+}
+
+function paragraphItems(n: LawNode): LawNode[] {
+  return (n.children ?? []).filter((c) => c.kind === 'item');
+}
+
+/**
+ * e-Gov の HTML と同じ段落番号を返す。XML に ParagraphNum がある場合は
+ * その表記（例: ２）をそのまま使い、無い場合（憲法など）は第2項以降に
+ * 丸数字（②…）を補う。第1項は条文番号と同じ行なので番号を付けない。
+ */
+function paragraphNumberText(n: LawNode): string | null {
+  const num = (n.children ?? []).find((c) => c.kind === 'paragraphNum');
+  if (num?.text.trim()) return num.text;
+  const match = n.anchor.match(/\/項(\d+)/);
+  const ordinal = match ? Number(match[1]) : 1;
+  if (ordinal <= 1) return null;
+  if (ordinal <= 20) return String.fromCodePoint(0x2460 + ordinal - 1);
+  if (ordinal <= 35) return String.fromCodePoint(0x3251 + ordinal - 21);
+  if (ordinal <= 50) return String.fromCodePoint(0x32b1 + ordinal - 36);
+  return `(${ordinal})`;
 }
 
 /**
@@ -92,17 +146,46 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
         </h5>
       );
 
-    case 'article':
+    case 'article': {
+      const children = n.children ?? [];
+      const caption = children.find((c) => c.kind === 'articleCaption');
+      const title = children.find((c) => c.kind === 'articleTitle');
+      const paragraphs = children.filter((c) => c.kind === 'paragraph');
+      const others = children.filter(
+        (c) => c.kind !== 'articleCaption' && c.kind !== 'articleTitle' && c.kind !== 'paragraph',
+      );
+      const first = paragraphs[0];
       return (
         <article
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="my-3"
+          className="law-article my-3"
         >
-          {(n.children ?? []).map((c) => renderNode(c))}
+          {caption && renderNode(caption)}
+          {title ? (
+            <div
+              className="law-article-line"
+              data-anchor={first?.anchor ?? title.anchor}
+              data-row={first?.row ?? title.row}
+            >
+              {renderNode(title)}
+              {first ? (
+                <>
+                  {'　'}
+                  {renderParagraphContent(first)}
+                </>
+              ) : null}
+            </div>
+          ) : first ? (
+            renderNode(first)
+          ) : null}
+          {first ? paragraphItems(first).map((c) => renderNode(c)) : null}
+          {paragraphs.slice(first ? 1 : 0).map((c) => renderNode(c))}
+          {others.map((c) => renderNode(c))}
         </article>
       );
+    }
 
     case 'articleCaption':
       return (
@@ -110,7 +193,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor + '-cap'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="mb-0.5 text-sm font-sans text-ink"
+          className="law-article-caption mb-0.5"
         >
           {n.text}
         </div>
@@ -118,40 +201,42 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
 
     case 'articleTitle':
       return (
-        <h6
+        <span
           key={n.anchor + '-title'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="mb-1 font-bold text-ink"
+          className="law-article-title"
         >
           {n.text}
-        </h6>
+        </span>
       );
 
     case 'paragraph': {
-      const children = n.children ?? [];
-      const numNode = children.find((c) => c.kind === 'paragraphNum');
-      const value = numNode ? paragraphNumber(numNode.text) : 1;
-      const number = value != null ? circledNumber(value) : (numNode?.text ?? '①');
+      const numNode = (n.children ?? []).find((c) => c.kind === 'paragraphNum');
+      const number = paragraphNumberText(n);
       return (
         <div
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="law-paragraph my-2"
+          className="law-paragraph"
         >
-          {numNode ? (
-            <span
-              data-anchor={numNode.anchor}
-              data-row={numNode.row}
-              className="law-paragraph-num"
-            >
-              {number}
-            </span>
-          ) : (
-            <span className="law-paragraph-num">{number}</span>
-          )}
-          {children.filter((c) => c.kind !== 'paragraphNum').map((c) => renderNode(c))}
+          <div className="law-paragraph-line">
+            {number ? (
+              <>
+                <span
+                  data-anchor={numNode?.anchor}
+                  data-row={numNode?.row ?? n.row}
+                  className="law-paragraph-num"
+                >
+                  {number}
+                </span>
+                {'　'}
+              </>
+            ) : null}
+            {renderParagraphContent(n)}
+          </div>
+          {paragraphItems(n).map((c) => renderNode(c))}
         </div>
       );
     }
@@ -162,7 +247,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="law-item-num text-ink"
+          className="law-paragraph-num"
         >
           {n.text}
         </span>
@@ -172,27 +257,37 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
     case 'paragraphSentence':
       return (
         <span key={n.anchor} data-anchor={n.anchor} data-row={n.row}>
-          {n.text}
+          {renderInlineText(n.text)}
         </span>
       );
 
-    case 'item':
+    case 'item': {
+      const kids = n.children ?? [];
+      const title = kids.find((c) => c.kind === 'itemTitle');
+      const nested = kids.filter((c) => c.kind === 'item');
+      const body = kids.filter((c) => c.kind !== 'item' && c.kind !== 'itemTitle');
+      const level = Math.min(depth, 5);
       return (
         <div
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
           data-depth={depth}
-          className="law-item my-1"
-          style={{
-            // 号は本文より1字下げ、折り返しはさらに1字下げる（ぶら下げ）。
-            paddingLeft: `${(2 + depth) * 1}em`,
-            textIndent: '-1em',
-          }}
+          className="law-item"
         >
-          {withSentenceSpacers(n.children ?? [], depth + 1)}
+          <div className={`law-item-line law-item-depth-${level}`}>
+            {title ? (
+              <>
+                {renderNode(title)}
+                {'　'}
+              </>
+            ) : null}
+            {withSentenceSpacers(body, depth + 1)}
+          </div>
+          {nested.map((c) => renderNode(c, depth + 1))}
         </div>
       );
+    }
 
     case 'itemTitle':
       return (
@@ -200,23 +295,24 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor + '-num'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="law-item-num text-ink"
+          className="law-item-num"
         >
           {n.text}
         </span>
       );
 
     case 'itemSentence':
+    case 'itemColumn':
       return (
         <span key={n.anchor} data-anchor={n.anchor} data-row={n.row}>
-          {n.text}
+          {renderInlineText(n.text)}
         </span>
       );
 
     case 'text':
       return (
         <p key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="my-1">
-          {n.text}
+          {renderInlineText(n.text)}
         </p>
       );
 
@@ -231,10 +327,11 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
 }
 
 /**
- * Inside an `item`, insert a thin spacer between consecutive `itemSentence`
- * / `sentence` children so the「定義語」 and 「定義文」 (parsed from
- * `<ItemSentence><Column>…</Column><Column>…</Column>` in e-Gov XML —
- * 会社法 2 条 1 号: 「会社」「株式会社、合名会社…」) don't run together.
+ * Inside an `item`, insert a full-width spacer between consecutive
+ * `itemColumn` nodes. e-Gov's `<ItemSentence><Column>…</Column><Column>…`
+ * (会社法 2 条 1 号: 「会社」「株式会社、合名会社…」) must not run
+ * together, while separate `<Sentence>` nodes in the same item are
+ * continuous prose and must stay joined.
  * The spacer is a real inline-flow element (not a CSS margin) so it
  * survives <mark>/overlay rewrap without disturbing offsets.
  */
@@ -243,10 +340,10 @@ function withSentenceSpacers(
   depth: number,
 ): JSX.Element[] {
   const out: JSX.Element[] = [];
-  let prevWasSentence = false;
+  let prevWasColumn = false;
   for (const c of children) {
-    const isSentence = c.kind === 'itemSentence' || c.kind === 'sentence';
-    if (prevWasSentence && isSentence) {
+    const isColumn = c.kind === 'itemColumn';
+    if (prevWasColumn && isColumn) {
       out.push(
         <span
           key={c.anchor + '-spacer'}
@@ -258,7 +355,7 @@ function withSentenceSpacers(
       );
     }
     out.push(renderNode(c, depth));
-    prevWasSentence = isSentence;
+    prevWasColumn = isColumn;
   }
   return out;
 }

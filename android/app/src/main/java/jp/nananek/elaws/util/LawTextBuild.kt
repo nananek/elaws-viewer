@@ -42,6 +42,8 @@ private data class RunSpec(
     val row: Int,
     val isSentence: Boolean = false,
     val separatorBefore: Boolean = false,
+    val gothic: Boolean = false,
+    val bold: Boolean = false,
     val muted: Boolean = false,
 )
 
@@ -71,6 +73,19 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
             if (end > start) {
                 runs += LawRun(start, end, spec.anchor, spec.row, spec.text, spec.isSentence)
                 anchorOffsets.putIfAbsent(spec.anchor, start)
+                val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                if (spec.gothic) {
+                    builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
+                }
+                if (spec.bold) {
+                    builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
+                }
+                if (spec.muted) {
+                    builder.setSpan(ForegroundColorSpan(ElawsMuted.toArgb()), start, end, flags)
+                }
+                if (spec.isSentence) {
+                    applyParentheticalStyles(builder, start, spec.text)
+                }
             }
         }
         val blockEnd = builder.length
@@ -113,9 +128,57 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
                 listOf(RunSpec(node.text, node.anchor, node.row)),
             )
             "article" -> {
-                val start = builder.length
-                node.children.forEach { walk(it, depth) }
-                anchorOffsets.putIfAbsent(node.anchor, start)
+                val children = node.children
+                val caption = children.firstOrNull { it.kind == "articleCaption" }
+                val title = children.firstOrNull { it.kind == "articleTitle" }
+                val firstParagraph = children.firstOrNull { it.kind == "paragraph" }
+                caption?.let {
+                    appendBlock(
+                        it.anchor, "articleCaption", 0f, 0f,
+                        listOf(RunSpec(it.text, it.anchor, it.row)),
+                    )
+                }
+                if (title != null) {
+                    val specs = mutableListOf(
+                        RunSpec(title.text, title.anchor, title.row, gothic = true, bold = true),
+                    )
+                    if (firstParagraph != null) {
+                        var firstSentence = true
+                        for (child in firstParagraph.children) {
+                            if (child.kind == "sentence" || child.kind == "paragraphSentence") {
+                                specs += RunSpec(
+                                    child.text,
+                                    child.anchor,
+                                    child.row,
+                                    isSentence = true,
+                                    separatorBefore = firstSentence,
+                                )
+                                firstSentence = false
+                            }
+                        }
+                    }
+                    appendBlock(node.anchor, "articleLine", 0f, 1f, specs, 0)
+                    if (firstParagraph != null) {
+                        anchorOffsets.putIfAbsent(
+                            firstParagraph.anchor,
+                            anchorOffsets[title.anchor] ?: builder.length,
+                        )
+                        firstParagraph.children
+                            .filter { it.kind == "item" }
+                            .forEach { walk(it, depth) }
+                    }
+                } else if (firstParagraph != null) {
+                    buildParagraph(firstParagraph, depth, ::appendBlock, ::walk, anchorOffsets)
+                }
+                for (child in children) {
+                    when (child.kind) {
+                        "articleCaption", "articleTitle" -> Unit
+                        "paragraph" -> if (child !== firstParagraph) {
+                            buildParagraph(child, depth, ::appendBlock, ::walk, anchorOffsets)
+                        }
+                        else -> walk(child, depth)
+                    }
+                }
             }
             "articleCaption" -> appendBlock(
                 node.anchor, node.kind, 0f, 0f,
@@ -136,7 +199,7 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
             }
             "paragraph" -> buildParagraph(node, depth, ::appendBlock, ::walk, anchorOffsets)
             "item" -> buildItem(node, depth, ::appendBlock, ::walk, anchorOffsets)
-            "paragraphNum", "sentence", "paragraphSentence", "itemTitle", "itemSentence" -> {
+            "paragraphNum", "sentence", "paragraphSentence", "itemTitle", "itemSentence", "itemColumn" -> {
                 // These are handled by their parent paragraph/item.
             }
             "enactStatement" -> appendBlock(
@@ -188,6 +251,19 @@ private fun resolveContainerOffsets(
     nodes.forEach { walk(it) }
 }
 
+/**
+ * e-Gov の HTML と同じ段落番号。XML に ParagraphNum がある場合はその表記
+ * （例: ２）をそのまま使い、無い場合（憲法など）は第2項以降に丸数字を補う。
+ * 第1項は条文番号と同じ行なので番号を付けない。
+ */
+private fun paragraphNumberText(node: LawNode): String? {
+    val num = node.children.firstOrNull { it.kind == "paragraphNum" }
+    if (!num?.text.isNullOrBlank()) return num.text
+    val ordinal = Regex("""/項(\d+)""").find(node.anchor)
+        ?.groupValues?.get(1)?.toIntOrNull() ?: 1
+    return if (ordinal > 1) circledNumber(ordinal) else null
+}
+
 private fun buildParagraph(
     node: LawNode,
     depth: Int,
@@ -197,16 +273,19 @@ private fun buildParagraph(
 ) {
     anchorOffsets.putIfAbsent(node.anchor, 0)
     val paragraphNum = node.children.firstOrNull { it.kind == "paragraphNum" }
-    // 六法では第1項にも①を付ける。原典の「２」などは丸数字へ変換する。
-    val number = paragraphNum?.let { circledNumber(it.text) } ?: circledNumber(1)
+    val number = paragraphNumberText(node)
     val lead = mutableListOf<RunSpec>()
     val items = mutableListOf<LawNode>()
     var sentenceSeen = false
-    lead += RunSpec(
-        number,
-        paragraphNum?.anchor ?: node.anchor,
-        paragraphNum?.row ?: node.row,
-    )
+    if (number != null) {
+        lead += RunSpec(
+            number,
+            paragraphNum?.anchor ?: node.anchor,
+            paragraphNum?.row ?: node.row,
+            gothic = true,
+            bold = true,
+        )
+    }
     for (child in node.children) {
         when (child.kind) {
             "paragraphNum" -> Unit
@@ -216,15 +295,15 @@ private fun buildParagraph(
                     child.anchor,
                     child.row,
                     isSentence = true,
-                    separatorBefore = sentenceSeen,
+                    separatorBefore = number != null && !sentenceSeen,
                 )
                 sentenceSeen = true
             }
             "item" -> items += child
         }
     }
-    // 丸数字は全角1字分なので、本文は行頭から続ける（字下げしない）。
-    appendBlock(node.anchor, "paragraph", 0f, 0f, lead, 0)
+    // e-Gov の margin-left: 1em; text-indent: -1em; に合わせたぶら下げ。
+    appendBlock(node.anchor, "paragraph", 0f, 1f, lead, 0)
     for (item in items) walk(item, depth)
 }
 
@@ -238,20 +317,39 @@ private fun buildItem(
     anchorOffsets.putIfAbsent(node.anchor, 0)
     val own = mutableListOf<RunSpec>()
     val nested = mutableListOf<LawNode>()
-    var sentenceSeen = false
+    var bodyStarted = false
     for (child in node.children) {
         when (child.kind) {
             "item" -> nested += child
-            "itemTitle" -> own += RunSpec(child.text, child.anchor, child.row, muted = true)
+            "itemTitle" -> own += RunSpec(
+                child.text,
+                child.anchor,
+                child.row,
+                gothic = true,
+                bold = true,
+            )
+            // Column 由来の語句（「会社」「株式会社…」）は全角スペースで区切る。
+            "itemColumn" -> {
+                own += RunSpec(
+                    child.text,
+                    child.anchor,
+                    child.row,
+                    isSentence = true,
+                    separatorBefore = true,
+                )
+                bodyStarted = true
+            }
+            // 同じ号の複数文は連続した地の文なので区切らない。
+            // ただし号番号の直後の1文だけは全角スペースを置く。
             "itemSentence", "sentence" -> {
                 own += RunSpec(
                     child.text,
                     child.anchor,
                     child.row,
                     isSentence = true,
-                    separatorBefore = sentenceSeen,
+                    separatorBefore = !bodyStarted,
                 )
-                sentenceSeen = true
+                bodyStarted = true
             }
         }
     }
@@ -277,37 +375,78 @@ private fun applyBlockStyle(
     val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
     when (kind) {
         "lawTitle" -> {
+            builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
             builder.setSpan(RelativeSizeSpan(1.8f), start, end, flags)
             builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
         "part" -> {
+            builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
             builder.setSpan(RelativeSizeSpan(1.35f), start, end, flags)
             builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
         "chapter" -> {
+            builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
             builder.setSpan(RelativeSizeSpan(1.2f), start, end, flags)
             builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
         "section" -> {
+            builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
             builder.setSpan(RelativeSizeSpan(1.08f), start, end, flags)
             builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
         "subsection", "division", "articleTitle" -> {
+            builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
             builder.setSpan(RelativeSizeSpan(1.04f), start, end, flags)
             builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
         "preamble" -> {
+            builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
             builder.setSpan(RelativeSizeSpan(1.2f), start, end, flags)
             builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
         "articleCaption" -> {
-            // 六法の条文見出しはゴシック体で示す。
-            builder.setSpan(RelativeSizeSpan(0.95f), start, end, flags)
+            // 六法の条文見出しはゴシック体で示す。e-Gov と同じく太字。
             builder.setSpan(TypefaceSpan("sans-serif"), start, end, flags)
+            builder.setSpan(StyleSpan(Typeface.BOLD), start, end, flags)
         }
         "enactStatement" -> {
             builder.setSpan(RelativeSizeSpan(0.9f), start, end, flags)
             builder.setSpan(ForegroundColorSpan(ElawsMuted.toArgb()), start, end, flags)
+        }
+    }
+}
+
+/**
+ * 本文中の（…）をゴシック・グレー・少し小さめにする。e-Gov の HTML と同じ
+ * 見え方だが、行構造と選択範囲には影響しないよう同一 run 内の span で処理する。
+ */
+private fun applyParentheticalStyles(
+    builder: SpannableStringBuilder,
+    start: Int,
+    text: String,
+) {
+    var depth = 0
+    var segmentStart = -1
+    val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    for (i in text.indices) {
+        when (text[i]) {
+            '（' -> {
+                if (depth == 0) segmentStart = i
+                depth++
+            }
+            '）' -> {
+                if (depth > 0) {
+                    depth--
+                    if (depth == 0 && segmentStart >= 0) {
+                        val s = start + segmentStart
+                        val e = start + i + 1
+                        builder.setSpan(TypefaceSpan("sans-serif"), s, e, flags)
+                        builder.setSpan(ForegroundColorSpan(ElawsMuted.toArgb()), s, e, flags)
+                        builder.setSpan(RelativeSizeSpan(0.9f), s, e, flags)
+                        segmentStart = -1
+                    }
+                }
+            }
         }
     }
 }

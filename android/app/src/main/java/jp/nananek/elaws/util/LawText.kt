@@ -46,6 +46,8 @@ fun buildLawDocument(body: LawBody): LawDocument {
         lines += line
     }
 
+    var pendingCaption: String? = null
+
     fun walk(node: LawNode, itemDepth: Int) {
         when (node.kind) {
             "lawTitle" -> {
@@ -75,10 +77,17 @@ fun buildLawDocument(body: LawBody): LawDocument {
             }
             "articleCaption" -> {
                 emit(LawLine(node.anchor, node.row, node.kind, node.text, itemDepth, 5))
+                pendingCaption = node.text
             }
             "articleTitle" -> {
                 emit(LawLine(node.anchor, node.row, node.kind, node.text, itemDepth, 5))
-                toc += TocEntry(node.anchor, node.text, lines.lastIndex, 5)
+                val tocTitle = if (pendingCaption.isNullOrBlank()) {
+                    node.text
+                } else {
+                    "${node.text}　$pendingCaption"
+                }
+                toc += TocEntry(node.anchor, tocTitle, lines.lastIndex, 5)
+                pendingCaption = null
             }
             "paragraphNum" -> {
                 emit(LawLine(node.anchor, node.row, node.kind, node.text, itemDepth))
@@ -104,7 +113,7 @@ fun buildLawDocument(body: LawBody): LawDocument {
             "itemTitle" -> {
                 emit(LawLine(node.anchor, node.row, node.kind, node.text, itemDepth))
             }
-            "itemSentence" -> {
+            "itemSentence", "itemColumn" -> {
                 emit(
                     LawLine(
                         node.anchor,
@@ -123,6 +132,7 @@ fun buildLawDocument(body: LawBody): LawDocument {
                 emit(LawLine(node.anchor, node.row, node.kind, node.text, itemDepth))
             }
             "article", "paragraph" -> {
+                if (node.kind == "article") pendingCaption = null
                 val start = lines.size
                 node.children.forEach { walk(it, itemDepth) }
                 if (lines.size > start) anchorIndex.putIfAbsent(node.anchor, start)

@@ -68,4 +68,72 @@ class LawTextTest {
         assertEquals(1, results.size)
         assertEquals("条1/項1/文1", results.first().anchor)
     }
+
+    @Test
+    fun tocJoinsArticleCaptionWithFullWidthSpace() {
+        val withCaption = LawBody(
+            lawId = "LAW1",
+            lawNum = "テスト法律第一号",
+            lawTitle = "テスト法",
+            nodes = listOf(
+                LawNode(
+                    anchor = "条1",
+                    row = 1,
+                    kind = "article",
+                    children = listOf(
+                        LawNode(anchor = "条1/見出し", row = 1, kind = "articleCaption", text = "（趣旨）"),
+                        LawNode(anchor = "条1/頭", row = 1, kind = "articleTitle", text = "第一条"),
+                        LawNode(
+                            anchor = "条1/項1",
+                            row = 2,
+                            kind = "paragraph",
+                            children = listOf(
+                                LawNode(anchor = "条1/項1/文1", row = 2, kind = "sentence", text = "本文。"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val toc = buildLawDocument(withCaption).toc
+        assertTrue(toc.any { it.title == "第一条　（趣旨）" })
+    }
+
+    @Test
+    fun itemColumnIsSearchableAsSentence() {
+        val withColumn = LawBody(
+            lawId = "LAW1",
+            lawNum = "テスト法律第一号",
+            lawTitle = "テスト法",
+            nodes = listOf(
+                LawNode(
+                    anchor = "条1",
+                    row = 1,
+                    kind = "article",
+                    children = listOf(
+                        LawNode(anchor = "条1/頭", row = 1, kind = "articleTitle", text = "第一条"),
+                        LawNode(
+                            anchor = "条1/項1",
+                            row = 2,
+                            kind = "paragraph",
+                            children = listOf(
+                                LawNode(
+                                    anchor = "条1/項1/号1",
+                                    row = 3,
+                                    kind = "item",
+                                    children = listOf(
+                                        LawNode(anchor = "条1/項1/号1/番号", row = 3, kind = "itemTitle", text = "一"),
+                                        LawNode(anchor = "条1/項1/号1/文1", row = 3, kind = "itemColumn", text = "会社"),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val line = buildLawDocument(withColumn).lines.first { it.anchor == "条1/項1/号1/文1" }
+        assertTrue(line.isSentence)
+        assertEquals("会社", line.text)
+    }
 }

@@ -333,7 +333,7 @@ func walkItem(n *xnode, ctx *walkCtx, parentAnchor string, itemIdx int, out *[]*
 							sentenceIdx++
 							ctx.row++
 							item.Children = append(item.Children, &model.LawNode{
-								Anchor: fmt.Sprintf("%s/文%d", itemAnchor, sentenceIdx), Row: ctx.row, Kind: "itemSentence", Text: textOf(cc),
+								Anchor: fmt.Sprintf("%s/文%d", itemAnchor, sentenceIdx), Row: ctx.row, Kind: "itemColumn", Text: textOf(cc),
 							})
 						}
 					}
@@ -354,12 +354,23 @@ func walkItem(n *xnode, ctx *walkCtx, parentAnchor string, itemIdx int, out *[]*
 				} else if strings.HasSuffix(sc.Name, "Sentence") {
 					si := 0
 					for _, s := range sc.Children {
-						if s.Name == "Sentence" {
+						switch s.Name {
+						case "Sentence":
 							si++
 							ctx.row++
 							sub.Children = append(sub.Children, &model.LawNode{
 								Anchor: fmt.Sprintf("%s/文%d", subAnchor, si), Row: ctx.row, Kind: "itemSentence", Text: textOf(s),
 							})
+						case "Column":
+							for _, cc := range s.Children {
+								if cc.Name == "Sentence" {
+									si++
+									ctx.row++
+									sub.Children = append(sub.Children, &model.LawNode{
+										Anchor: fmt.Sprintf("%s/文%d", subAnchor, si), Row: ctx.row, Kind: "itemColumn", Text: textOf(cc),
+									})
+								}
+							}
 						}
 					}
 				}

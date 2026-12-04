@@ -55,6 +55,46 @@ func TestParseMatchesNodeGolden(t *testing.T) {
 	}
 }
 
+func TestParseKaishaSubitemColumns(t *testing.T) {
+	raw, err := os.ReadFile("fixtures/kaisha-art1-2.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := ParseLawXML(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byAnchor := map[string]*model.LawNode{}
+	var walk func(n *model.LawNode)
+	walk = func(n *model.LawNode) {
+		byAnchor[n.Anchor] = n
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	for _, n := range body.Nodes {
+		walk(n)
+	}
+	want := map[string]string{
+		"条2/項1/号29/小1/文1": "株式会社",
+		"条2/項1/号29/小1/文2": "合名会社、合資会社又は合同会社",
+		"条2/項1/号29/小2/文1": "合名会社、合資会社又は合同会社",
+		"条2/項1/号29/小2/文2": "株式会社",
+	}
+	for anchor, text := range want {
+		got := byAnchor[anchor]
+		if got == nil {
+			t.Fatalf("missing subitem column anchor %s", anchor)
+		}
+		if got.Text != text {
+			t.Fatalf("%s = %q, want %q", anchor, got.Text, text)
+		}
+		if got.Kind != "itemColumn" {
+			t.Fatalf("%s kind = %q, want itemColumn", anchor, got.Kind)
+		}
+	}
+}
+
 func TestParseMinpoArticles(t *testing.T) {
 	raw, err := os.ReadFile("fixtures/minpo.xml")
 	if err != nil {

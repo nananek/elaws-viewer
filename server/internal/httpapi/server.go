@@ -49,7 +49,7 @@ func (s *Server) Handler() http.Handler {
 	root.Handle("/api/v1", api)
 	root.HandleFunc("/", s.serveStatic)
 
-	return s.withCommon(root)
+	return s.withCommon(withGzip(root))
 }
 
 func (s *Server) withCommon(next http.Handler) http.Handler {
