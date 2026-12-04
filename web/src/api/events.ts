@@ -63,10 +63,15 @@ export function subscribeChangeFeed(
   return () => subscribers.delete(listener);
 }
 
-/** Test-only: tear down the shared EventSource. */
-export function __resetChangeFeedForTests(): void {
+/** Close the shared EventSource (logout, auth loss, or tests). */
+export function disconnectChangeFeed(): void {
   subscribers.clear();
   eventSource?.close();
   eventSource = null;
   connectionStarted = false;
+}
+
+/** Test-only alias kept for existing specs. */
+export function __resetChangeFeedForTests(): void {
+  disconnectChangeFeed();
 }

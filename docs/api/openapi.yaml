@@ -1,0 +1,908 @@
+openapi: 3.1.0
+info:
+  title: elaws-viewer API
+  version: "1"
+  description: |
+    個人用 法令ビューアの HTTP API。`/api/v1` が正式パスで、`/api` も同じ
+    ハンドラにマウントされています。単一ユーザー認証です。
+servers:
+  - url: http://localhost:3000/api/v1
+    description: local
+  - url: https://your-host/api/v1
+    description: production
+security:
+  - bearerAuth: []
+  - cookieAuth: []
+tags:
+  - name: auth
+  - name: health
+  - name: laws
+  - name: annotations
+  - name: sync
+  - name: search
+  - name: io
+
+paths:
+  /health:
+    get:
+      security: []
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  service: { type: string }
+                  version: { type: string }
+                  time: { type: string }
+  /version:
+    get:
+      security: []
+      tags: [health]
+      summary: Server version
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { type: string }
+  /auth/login:
+    post:
+      security: []
+      tags: [auth]
+      summary: Log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Authenticated
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  tokenType: { type: string, const: Bearer }
+                  expiresAt: { type: string, format: date-time }
+                  user:
+                    type: object
+                    properties:
+                      username: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: Current user
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      username: { type: string }
+                  authDisabled: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Log out / revoke the current token
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+  /laws:
+    get:
+      tags: [laws]
+      summary: List downloaded laws
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  laws:
+                    type: array
+                    items: { $ref: "#/components/schemas/DownloadedLaw" }
+  /laws/search:
+    get:
+      tags: [laws]
+      summary: Search e-Gov by law title
+      parameters:
+        - { $ref: "#/components/parameters/q" }
+        - { $ref: "#/components/parameters/limit" }
+      responses:
+        "200":
+          description: e-Gov law list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EgovLawList" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /law-revisions/{key}:
+    get:
+      tags: [laws]
+      summary: List e-Gov revisions
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: e-Gov law list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EgovLawList" }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /laws/{lawId}/download:
+    post:
+      tags: [laws]
+      summary: Download and store a law
+      parameters:
+        - name: lawId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: revisionId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Downloaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lawId: { type: string }
+                  lawNum: { type: string }
+                  lawTitle: { type: string }
+                  nodes: { type: integer }
+                  uuid: { type: string }
+        "502": { $ref: "#/components/responses/UpstreamError" }
+  /laws/{lawId}/body:
+    get:
+      tags: [laws]
+      summary: Structured law body
+      parameters:
+        - name: lawId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Law body
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LawBody" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /laws/{lawId}/meta:
+    get:
+      tags: [laws]
+      summary: Law metadata
+      parameters:
+        - name: lawId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "404": { $ref: "#/components/responses/NotFound" }
+  /laws/{lawId}:
+    delete:
+      tags: [laws]
+      summary: Soft-delete a downloaded law
+      parameters:
+        - name: lawId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  lawId: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /laws/{filename}/parent:
+    patch:
+      tags: [annotations]
+      summary: Move a law into a folder
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+  /laws/{lawId}/selections:
+    get:
+      tags: [annotations]
+      summary: Selections for a law
+      parameters:
+        - name: lawId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Selections
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lawNum: { type: [string, "null"] }
+                  count: { type: integer }
+                  selections:
+                    type: array
+                    items: { $ref: "#/components/schemas/Selection" }
+  /selections:
+    post:
+      tags: [annotations]
+      summary: Create a selection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SelectionInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /selections/{uuid}:
+    patch:
+      tags: [annotations]
+      summary: Update notes or style
+      parameters:
+        - { $ref: "#/components/parameters/uuid" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes: { type: [string, "null"] }
+                style: { type: integer }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid: { type: string }
+                  updated: { type: boolean }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [annotations]
+      summary: Soft-delete a selection
+      parameters:
+        - { $ref: "#/components/parameters/uuid" }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid: { type: string }
+                  deleted: { type: boolean }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /bookmarks:
+    get:
+      tags: [annotations]
+      summary: List bookmarks
+      parameters:
+        - name: lawNo
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Bookmarks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  bookmarks:
+                    type: array
+                    items: { $ref: "#/components/schemas/Bookmark" }
+    post:
+      tags: [annotations]
+      summary: Create a bookmark
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookmarkInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid: { type: string }
+  /bookmarks/{uuid}:
+    delete:
+      tags: [annotations]
+      summary: Soft-delete a bookmark
+      parameters:
+        - { $ref: "#/components/parameters/uuid" }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted: { type: boolean }
+  /tags:
+    get:
+      tags: [annotations]
+      summary: List tag definitions and optional applications
+      parameters:
+        - name: lawNo
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Tags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tagEntities:
+                    type: array
+                    items: { $ref: "#/components/schemas/TagEntity" }
+                  tags:
+                    type: array
+                    items: { $ref: "#/components/schemas/Tag" }
+  /tags/{tagNumber}:
+    patch:
+      tags: [annotations]
+      summary: Rename a tag definition
+      parameters:
+        - name: tagNumber
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: boolean }
+  /tags/applications:
+    post:
+      tags: [annotations]
+      summary: Apply a tag to an anchor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lawNo, anchor, tagNumber]
+              properties:
+                lawNo: { type: string }
+                anchor: { type: string }
+                tagNumber: { type: integer }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid: { type: string }
+  /tags/applications/{uuid}:
+    delete:
+      tags: [annotations]
+      summary: Remove a tag application
+      parameters:
+        - { $ref: "#/components/parameters/uuid" }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted: { type: boolean }
+  /folders:
+    get:
+      tags: [annotations]
+      summary: List folders
+      responses:
+        "200":
+          description: Folders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  folders:
+                    type: array
+                    items: { $ref: "#/components/schemas/Folder" }
+    post:
+      tags: [annotations]
+      summary: Create a folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string }
+                parentUuid: { type: [string, "null"] }
+                order: { type: integer }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folder: { $ref: "#/components/schemas/Folder" }
+  /folders/{uuid}:
+    patch:
+      tags: [annotations]
+      summary: Rename a folder
+      parameters:
+        - { $ref: "#/components/parameters/uuid" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string }
+      responses:
+        "200":
+          description: Renamed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+    delete:
+      tags: [annotations]
+      summary: Soft-delete a folder
+      parameters:
+        - { $ref: "#/components/parameters/uuid" }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+  /tabs:
+    get:
+      tags: [sync]
+      summary: Open tabs
+      responses:
+        "200":
+          description: Tabs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tabs:
+                    type: array
+                    items: { $ref: "#/components/schemas/UserTab" }
+    put:
+      tags: [sync]
+      summary: Replace open tabs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tabs]
+              properties:
+                tabs:
+                  type: array
+                  maxItems: 200
+                  items: { $ref: "#/components/schemas/UserTab" }
+      responses:
+        "200":
+          description: Replaced
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  count: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /events:
+    get:
+      tags: [sync]
+      summary: Server-sent change feed
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+        - queryToken: []
+      responses:
+        "200":
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /search/global:
+    get:
+      tags: [search]
+      summary: Search across downloaded laws
+      parameters:
+        - { $ref: "#/components/parameters/q" }
+        - { $ref: "#/components/parameters/limit" }
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResponse" }
+  /search/in-law/{lawId}:
+    get:
+      tags: [search]
+      summary: Search inside one law
+      parameters:
+        - name: lawId
+          in: path
+          required: true
+          schema: { type: string }
+        - { $ref: "#/components/parameters/q" }
+        - { $ref: "#/components/parameters/limit" }
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResponse" }
+  /export:
+    get:
+      tags: [io]
+      summary: Export everything as a JSON bundle
+      responses:
+        "200":
+          description: JSON bundle
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /import:
+    post:
+      tags: [io]
+      summary: Merge a JSON bundle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Merge result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  stats: { type: object, additionalProperties: true }
+  /backup:
+    post:
+      tags: [io]
+      summary: Run a SQLite snapshot now
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  path: { type: string }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: elaws_session
+    queryToken:
+      type: apiKey
+      in: query
+      name: token
+  parameters:
+    q:
+      name: q
+      in: query
+      required: true
+      schema: { type: string, minLength: 2 }
+    limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 500, default: 50 }
+    uuid:
+      name: uuid
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    UpstreamError:
+      description: e-Gov upstream error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        code: { type: string }
+    DownloadedLaw:
+      type: object
+      properties:
+        uuid: { type: string }
+        lawNum: { type: string }
+        lawTitle: { type: string }
+        lawEdition: { type: string }
+        lawNo: { type: string }
+        filename: { type: string }
+        filepath: { type: string }
+        order: { type: integer }
+        title: { type: string }
+        addedDate: { type: [string, "null"] }
+        mishikoLawNum: { type: string }
+        isDeleted: { type: boolean }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    LawNode:
+      type: object
+      properties:
+        anchor: { type: string }
+        row: { type: integer }
+        kind: { type: string }
+        text: { type: string }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/LawNode" }
+    LawBody:
+      type: object
+      properties:
+        lawId: { type: string }
+        lawNum: { type: string }
+        lawTitle: { type: string }
+        enforcementDate: { type: [string, "null"] }
+        nodeCount: { type: integer }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/LawNode" }
+    SelectionInput:
+      type: object
+      required: [lawNo, style, startAnchor, endAnchor, startString]
+      properties:
+        lawNo: { type: string }
+        style: { type: integer }
+        row: { type: integer }
+        startIndexInRow: { type: integer }
+        startAnchor: { type: string }
+        endAnchor: { type: string }
+        startString: { type: string }
+        startStringOccurrenceIndex: { type: integer }
+        endString: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+    Selection:
+      allOf:
+        - $ref: "#/components/schemas/SelectionInput"
+        - type: object
+          properties:
+            uuid: { type: string }
+            embeddedObjectTextRep: { type: [string, "null"] }
+            hasEmbeddedObject: { type: boolean }
+            hasAttributedString: { type: boolean }
+            isDeleted: { type: boolean }
+            createdAt: { type: string }
+            updatedAt: { type: string }
+    BookmarkInput:
+      type: object
+      required: [lawNo, anchor, title]
+      properties:
+        lawNo: { type: string }
+        anchor: { type: string }
+        title: { type: string }
+        row: { type: integer }
+        notes: { type: [string, "null"] }
+        filepath: { type: string }
+        order: { type: integer }
+    Bookmark:
+      allOf:
+        - $ref: "#/components/schemas/BookmarkInput"
+        - type: object
+          properties:
+            uuid: { type: string }
+            isDeleted: { type: boolean }
+            createdAt: { type: string }
+            updatedAt: { type: string }
+    TagEntity:
+      type: object
+      properties:
+        tagNumber: { type: integer }
+        order: { type: integer }
+        title: { type: string }
+        colorType: { type: integer }
+        isDeleted: { type: boolean }
+    Tag:
+      type: object
+      properties:
+        uuid: { type: string }
+        lawNo: { type: string }
+        anchor: { type: string }
+        tagNumber: { type: integer }
+        isDeleted: { type: boolean }
+    Folder:
+      type: object
+      properties:
+        uuid: { type: string }
+        title: { type: string }
+        parentUuid: { type: [string, "null"] }
+        order: { type: integer }
+        path: { type: string }
+        filepath: { type: string }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    UserTab:
+      type: object
+      required: [lawId, title]
+      properties:
+        lawId: { type: string }
+        title: { type: string }
+    SearchHit:
+      type: object
+      properties:
+        lawId: { type: string }
+        lawTitle: { type: string }
+        anchor: { type: string }
+        row: { type: integer }
+        snippet: { type: string }
+    SearchResponse:
+      type: object
+      properties:
+        q: { type: string }
+        count: { type: integer }
+        hits:
+          type: array
+          items: { $ref: "#/components/schemas/SearchHit" }
+    EgovLawList:
+      type: object
+      properties:
+        total_count: { type: integer }
+        count: { type: integer }
+        next_offset: { type: integer }
+        laws:
+          type: array
+          items:
+            type: object
+            additionalProperties: true

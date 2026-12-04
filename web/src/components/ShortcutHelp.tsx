@@ -1,34 +1,33 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './Icon.js';
+import { Modal } from './Modal.js';
 
 const SHORTCUTS: Array<{ keys: string; what: string }> = [
-  { keys: 'g /',        what: 'このヘルプを開く / 閉じる' },
-  { keys: '?',          what: '法令名検索モーダルを開く (タブ / 既DL / e-Gov)' },
-  { keys: '/',          what: '法令ビューア: 表示中の法令の中をテキスト検索 (カード結果。ヘッダーの「🔍 検索」ボタンでも可)' },
-  { keys: '=',          what: '法令ビューア: 条文番号ジャンプ (テンキー UI。ヘッダーの「= 条文ジャンプ」ボタンでも可)' },
-  { keys: '0–9 . +',    what: 'ジャンプモーダル: 数字追記 / 次フィールドへ' },
-  { keys: 'j / k',      what: '法令ビューア: 次/前の最小単位 (条→項→号) にフォーカス移動' },
-  { keys: 'f / b',      what: '法令ビューア: 1ページ送り / 戻し (フォーカスはページ端に追従)' },
-  { keys: 'Enter',      what: 'ジャンプモーダル / 検索モーダルで決定' },
-  { keys: 'Esc',        what: 'モーダル / 入力欄を閉じる' },
+  { keys: 'g /', what: 'このヘルプを開く / 閉じる' },
+  { keys: '?', what: '法令名検索モーダルを開く (タブ / 既DL / e-Gov)' },
+  { keys: '/', what: '法令ビューア: 表示中の法令の中をテキスト検索' },
+  { keys: '=', what: '法令ビューア: 条文番号ジャンプ' },
+  { keys: '0–9 . +', what: 'ジャンプモーダル: 数字追記 / 次フィールドへ' },
+  { keys: 'j / k', what: '法令ビューア: 次/前の最小単位 (条→項→号) にフォーカス移動' },
+  { keys: 'f / b', what: '法令ビューア: 1ページ送り / 戻し' },
+  { keys: 'Enter', what: 'ジャンプモーダル / 検索モーダルで決定' },
+  { keys: 'Esc', what: 'モーダル / 入力欄を閉じる' },
 ];
 
 export function ShortcutHelp() {
   const [open, setOpen] = useState(false);
 
   // Trigger: `g` followed by `/` within 1 second (vim-style chord).
-  // The chord listener runs in CAPTURE phase and stops propagation on
-  // success so other `/` listeners (in-law search etc.) don't also fire.
   useEffect(() => {
     let gPressedAt = 0;
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       const inField =
         t &&
-        (t.tagName === 'INPUT' ||
-          t.tagName === 'TEXTAREA' ||
-          t.isContentEditable);
+        (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
       if (inField) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!open && document.querySelector('dialog[open]')) return;
 
       if (e.key === 'g') {
         gPressedAt = Date.now();
@@ -41,7 +40,6 @@ export function ShortcutHelp() {
         setOpen((v) => !v);
         return;
       }
-      // Any other key resets the chord state
       gPressedAt = 0;
       if (e.key === 'Escape' && open) {
         setOpen(false);
@@ -56,11 +54,10 @@ export function ShortcutHelp() {
 
   return (
     <>
-      {/* Always-visible "?" button so help is reachable even without a chord. */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-3 right-3 z-40 w-11 h-11 rounded-full bg-paper border border-neutral-300 text-base text-neutral-500 hover:text-ink hover:border-ink shadow flex items-center justify-center"
+        className="icon-btn fixed bottom-4 right-4 z-40 rounded-full"
         aria-label="キーボードショートカット (g / で開閉)"
         title="キーボードショートカット (g / で開閉)"
         data-testid="shortcut-help-button"
@@ -68,44 +65,39 @@ export function ShortcutHelp() {
         ?
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/40"
-          onClick={() => setOpen(false)}
-          data-testid="shortcut-help-modal"
-        >
-          <div
-            className="bg-paper text-ink rounded-lg shadow-xl p-5 max-w-md w-full"
-            onClick={(e) => e.stopPropagation()}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        labelledBy="shortcut-help-title"
+        testId="shortcut-help-modal"
+        className="max-w-lg"
+      >
+        <div className="dialog-header">
+          <h2 id="shortcut-help-title" className="text-base font-bold text-ink">キーボードショートカット</h2>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="icon-btn ml-auto"
+            aria-label="閉じる"
           >
-            <div className="flex items-baseline justify-between mb-3">
-              <h2 className="heading-gothic text-lg font-bold">
-                キーボードショートカット
-              </h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="w-11 h-11 -mr-2 -mt-2 rounded-md inline-flex items-center justify-center text-xl text-neutral-500 hover:text-ink"
-                aria-label="閉じる"
-              >
-                ×
-              </button>
-            </div>
-            <table className="w-full text-sm">
-              <tbody>
-                {SHORTCUTS.map((s) => (
-                  <tr key={s.keys} className="border-t border-neutral-200 first:border-t-0">
-                    <td className="py-1.5 pr-3 font-mono text-xs whitespace-nowrap">
-                      {s.keys}
-                    </td>
-                    <td className="py-1.5">{s.what}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+            <Icon name="close" size={18} />
+          </button>
         </div>
-      )}
+        <div className="dialog-body">
+          <table className="w-full text-sm">
+            <tbody>
+              {SHORTCUTS.map((s) => (
+                <tr key={s.keys} className="border-t border-border first:border-t-0">
+                  <th className="whitespace-nowrap py-2 pr-4 text-left font-mono text-sm font-medium text-ink">
+                    {s.keys}
+                  </th>
+                  <td className="py-2 text-muted">{s.what}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Modal>
     </>
   );
 }

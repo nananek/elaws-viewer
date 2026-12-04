@@ -12,49 +12,6 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
-  server:
-    dependencies:
-      '@elaws/shared':
-        specifier: workspace:*
-        version: link:../shared
-      '@hono/node-server':
-        specifier: ^1.13.7
-        version: 1.19.14(hono@4.12.23)
-      async-mutex:
-        specifier: ^0.5.0
-        version: 0.5.0
-      better-sqlite3:
-        specifier: ^12.10.0
-        version: 12.10.0
-      fast-xml-parser:
-        specifier: ^4.5.1
-        version: 4.5.6
-      hono:
-        specifier: ^4.9.0
-        version: 4.12.23
-      realm:
-        specifier: ^20.1.0
-        version: 20.2.0
-      zod:
-        specifier: ^3.24.1
-        version: 3.25.76
-    devDependencies:
-      '@types/better-sqlite3':
-        specifier: ^7.6.13
-        version: 7.6.13
-      '@types/node':
-        specifier: ^22.10.2
-        version: 22.19.19
-      tsx:
-        specifier: ^4.19.2
-        version: 4.22.3
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-      vitest:
-        specifier: ^3.0.0
-        version: 3.2.4(@types/node@22.19.19)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0)(tsx@4.22.3)
-
   shared:
     dependencies:
       zod:

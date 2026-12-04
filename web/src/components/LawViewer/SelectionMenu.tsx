@@ -30,7 +30,7 @@ export function SelectionMenu({ x, y, bottom, onPick, onDismiss }: Props) {
     <div
       role="dialog"
       data-testid="selection-menu"
-      className={`fixed z-50 bg-paper border border-neutral-300 rounded-lg shadow-lg p-2 flex flex-col gap-2 -translate-x-1/2 ${translateY} max-w-[calc(100vw-0.5rem)]`}
+      className={`fixed z-50 flex max-w-[calc(100vw-0.5rem)] -translate-x-1/2 flex-col gap-2 rounded-md border border-border bg-surface p-2 shadow-md ${translateY}`}
       style={{ left: x, top }}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -45,7 +45,7 @@ export function SelectionMenu({ x, y, bottom, onPick, onDismiss }: Props) {
               title={`マーカー ${spec.color} (style=${s})`}
               aria-label={`マーカー ${spec.color}`}
               data-testid={`style-chip-${s}`}
-              className="w-11 h-11 rounded shadow-sm border border-neutral-200"
+              className="h-11 w-11 rounded border border-border shadow-sm"
               style={{ background: spec.hex }}
             />
           );
@@ -62,7 +62,7 @@ export function SelectionMenu({ x, y, bottom, onPick, onDismiss }: Props) {
               title={`下線 ${spec.color} (style=${s})`}
               aria-label={`下線 ${spec.color}`}
               data-testid={`style-chip-${s}`}
-              className="w-11 h-11 rounded-md border border-neutral-200 flex items-end justify-center pb-2 bg-neutral-50"
+              className="flex h-11 w-11 items-end justify-center rounded-md border border-border bg-surface-muted pb-2"
             >
               <span
                 className="block w-6 h-1.5 rounded-full"
@@ -78,7 +78,7 @@ export function SelectionMenu({ x, y, bottom, onPick, onDismiss }: Props) {
           onClick={onDismiss}
           aria-label="キャンセル"
           data-testid="selection-menu-dismiss"
-          className="w-11 h-11 rounded-md border border-neutral-200 bg-white text-neutral-500 hover:text-ink hover:bg-neutral-50 text-xl leading-none flex items-center justify-center"
+          className="flex h-11 w-11 items-center justify-center rounded-md border border-border bg-surface text-xl leading-none text-muted hover:bg-surface-muted hover:text-ink"
         >
           ×
         </button>

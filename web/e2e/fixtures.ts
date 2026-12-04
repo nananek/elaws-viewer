@@ -262,6 +262,31 @@ export async function installApiMocks(
   await page.route('**/registerSW.js', (r) => r.fulfill({ status: 200, body: '' }));
   await page.route('**/workbox-*.js', (r) => r.fulfill({ status: 404, body: '' }));
 
+  // AuthGate calls /api/auth/me before rendering the app. Tests run as a
+  // signed-in user by default; specs that need the login screen override it.
+  await page.route('**/api/auth/me', (r) =>
+    r.fulfill({
+      status: 200,
+      headers: apiHeaders,
+      body: JSON.stringify({ user: { username: 'test' }, authDisabled: false }),
+    }),
+  );
+  await page.route('**/api/auth/login', (r) =>
+    r.fulfill({
+      status: 200,
+      headers: apiHeaders,
+      body: JSON.stringify({
+        token: 'test-token',
+        tokenType: 'Bearer',
+        expiresAt: '2099-01-01T00:00:00Z',
+        user: { username: 'test' },
+      }),
+    }),
+  );
+  await page.route('**/api/auth/logout', (r) =>
+    r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ ok: true }) }),
+  );
+
   // GET /api/laws -> list (empty is fine; we navigate directly to /law/:id)
   await page.route('**/api/laws', (r) =>
     r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ count: 0, laws: [] }) }),

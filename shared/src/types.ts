@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/* Realm domain DTOs (HTTP-serializable subset) */
+/* Domain DTOs (HTTP-serializable subset) */
 
 export const SelectionObjectSchema = z.object({
   uuid: z.string(),

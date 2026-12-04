@@ -149,7 +149,7 @@ test.describe('AddLawModal — 現行最新 default + 他の版 disclosure', () 
         }),
       }),
     );
-    await page.route('**/api/laws/revisions/*', (r) =>
+    await page.route('**/api/law-revisions/*', (r) =>
       r.fulfill({
         status: 200,
         headers: { 'content-type': 'application/json' },

@@ -108,7 +108,7 @@ test.describe('Mobile: in-law search reachable via button (no keyboard)', () => 
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
 
     // No keyboard press — tap the button, the way a phone user would.
-    const searchBtn = page.getByRole('button', { name: '🔍 検索' });
+    const searchBtn = page.getByTestId('in-law-search-button');
     await expect(searchBtn).toBeVisible();
     await searchBtn.click();
 
@@ -131,7 +131,7 @@ test.describe('Mobile: in-law search reachable via button (no keyboard)', () => 
     await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
 
-    await page.getByRole('button', { name: '🔍 検索' }).click();
+    await page.getByTestId('in-law-search-button').click();
     const modal = page.getByTestId('in-law-search-modal');
     await expect(modal).toBeVisible();
 
@@ -223,7 +223,7 @@ test.describe('条文ジャンプ must not scroll the chrome off-screen', () => 
     await expect(page.getByTestId('law-tabs')).toBeInViewport();
 
     // Drive the real numpad: 第99条 → Enter (confirm) → Enter (jump).
-    await page.getByRole('button', { name: '= 条文ジャンプ' }).click();
+    await page.getByTestId('anchor-jump-button').click();
     const pad = page.getByTestId('keypad');
     await pad.getByRole('button', { name: '9', exact: true }).click();
     await pad.getByRole('button', { name: '9', exact: true }).click();

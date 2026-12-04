@@ -19,7 +19,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="heading-gothic text-2xl font-bold mt-6 mb-4"
+          className="mt-6 mb-4 text-2xl font-bold text-ink"
         >
           {n.text}
         </h1>
@@ -31,7 +31,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="text-sm text-neutral-600 my-1"
+          className="my-2 text-base text-muted"
         >
           {n.text}
         </p>
@@ -40,7 +40,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
     case 'preamble':
       return (
         <section key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="my-6">
-          <h2 className="heading-gothic text-lg font-semibold mb-2">前文</h2>
+          <h2 className="mb-2 text-lg font-semibold text-ink">前文</h2>
           {(n.children ?? []).map((c) => renderNode(c))}
         </section>
       );
@@ -51,27 +51,27 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="heading-gothic text-xl font-bold mt-8 mb-3 border-l-4 border-neutral-300 pl-2"
+          className="mt-10 mb-3 border-l-4 border-accent/50 pl-3 text-xl font-bold text-ink"
         >
           {n.text}
         </h2>
       );
     case 'chapter':
       return (
-        <h3 key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="heading-gothic text-lg font-semibold mt-6 mb-2">
+        <h3 key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="mt-8 mb-2 text-lg font-semibold text-ink">
           {n.text}
         </h3>
       );
     case 'section':
       return (
-        <h4 key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="heading-gothic text-base font-semibold mt-4 mb-1">
+        <h4 key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="mt-6 mb-1 text-base font-semibold text-ink">
           {n.text}
         </h4>
       );
     case 'subsection':
     case 'division':
       return (
-        <h5 key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="heading-gothic text-sm font-medium mt-3 mb-1">
+        <h5 key={n.anchor} data-anchor={n.anchor} data-row={n.row} className="mt-4 mb-1 text-base font-medium text-ink">
           {n.text}
         </h5>
       );
@@ -94,7 +94,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor + '-cap'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="heading-gothic text-xs text-neutral-500 mb-0.5"
+          className="mb-0.5 text-sm text-muted"
         >
           {n.text}
         </div>
@@ -106,7 +106,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor + '-title'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="heading-gothic font-bold text-ink"
+          className="mb-1 font-bold text-ink"
         >
           {n.text}
         </h6>
@@ -118,7 +118,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="my-1 pl-4 text-justify"
+          className="my-2 pl-4"
         >
           {(n.children ?? []).map((c) => renderNode(c))}
         </div>
@@ -131,7 +131,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="inline-block mr-1 text-neutral-500"
+          className="mr-1 inline-block text-muted"
         >
           {n.text}
         </span>
@@ -152,7 +152,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           data-anchor={n.anchor}
           data-row={n.row}
           data-depth={depth}
-          className={`${ITEM_INDENT[Math.min(depth, ITEM_INDENT.length - 1)]} my-0.5`}
+          className={`${ITEM_INDENT[Math.min(depth, ITEM_INDENT.length - 1)]} my-1`}
         >
           {withSentenceSpacers(n.children ?? [], depth + 1)}
         </div>
@@ -164,7 +164,7 @@ export function renderNode(n: LawNode, depth = 0): JSX.Element {
           key={n.anchor + '-num'}
           data-anchor={n.anchor}
           data-row={n.row}
-          className="text-neutral-500 mr-1"
+          className="mr-1 text-muted"
         >
           {n.text}
         </span>

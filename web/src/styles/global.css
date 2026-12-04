@@ -1,32 +1,221 @@
 @import "tailwindcss";
 @import "./highlights.css";
 
-/* Paper-like palette + 明朝/ゴシック フォントトークン.
-   Tailwind v4 picks these up as utilities: bg-paper, text-ink, font-mincho, font-gothic. */
+/* Design tokens. Keep colour decisions here instead of scattering hex values
+   through components. The palette is warm off-white + one deep-green accent. */
 @theme {
-  --color-paper: #faf6ee;
-  --color-ink: #2b2a26;
-  --font-mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
-  --font-gothic: ui-sans-serif, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
+  --color-bg: #f7f4ee;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1ece2;
+  --color-ink: #1f1d1a;
+  --color-muted: #5f5a52;
+  --color-border: #ddd5c8;
+  --color-accent: #2f5d50;
+  --color-accent-strong: #244a40;
+  --color-accent-soft: #e6efeb;
+  --color-danger: #a13d32;
+  --color-danger-soft: #f7e8e5;
+
+  --font-gothic: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "YuGothic",
+    system-ui, -apple-system, sans-serif;
+  --font-mincho: var(--font-gothic);
+}
+
+:root {
+  color-scheme: light;
+  --focus-ring: color-mix(in srgb, var(--color-accent) 38%, transparent);
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    font-family: var(--font-mincho);
+    font-family: var(--font-gothic);
+    background: var(--color-bg);
+    color: var(--color-ink);
   }
 
-  /* Vim-nav focused 条/項/号 — `j/k` and `f/b` set this attribute
-     in LawViewer. Soft outline so highlight overlays underneath stay
-     legible. */
+  body {
+    margin: 0;
+    min-width: 320px;
+    font-size: 1rem;
+    line-height: 1.7;
+    font-feature-settings: "palt";
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+    color: var(--color-ink);
+  }
+
+  /* Vim-nav focused 条/項/号. Soft accent outline so overlay colours remain
+     legible underneath. */
   [data-focused="1"] {
-    outline: 2px solid #f59e0b;
+    outline: 2px solid var(--color-accent);
     outline-offset: 4px;
     border-radius: 2px;
   }
 }
 
-/* Gothic for headings (and anything else explicitly tagged). */
-.heading-gothic {
-  font-family: var(--font-gothic);
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .btn-primary {
+    background: var(--color-accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--color-accent-strong); }
+  .btn-secondary {
+    background: var(--color-surface);
+    border-color: var(--color-border);
+    color: var(--color-ink);
+  }
+  .btn-secondary:hover:not(:disabled) { background: var(--color-surface-muted); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-muted);
+  }
+  .btn-ghost:hover:not(:disabled) { background: var(--color-surface-muted); color: var(--color-ink); }
+  .btn-danger {
+    background: var(--color-danger-soft);
+    border-color: #e3bdb8;
+    color: var(--color-danger);
+  }
+  .btn-danger:hover:not(:disabled) { background: #f1d7d3; }
+  .btn-sm { min-height: 2.25rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+
+  .input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .input::placeholder { color: #8b857b; }
+  .input:focus { border-color: var(--color-accent); }
+
+  .label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .hint { font-size: 0.875rem; color: var(--color-muted); line-height: 1.6; }
+
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .badge-accent { background: var(--color-accent-soft); border-color: #c8ddd5; color: var(--color-accent-strong); }
+  .badge-muted { background: var(--color-surface-muted); color: var(--color-muted); }
+  .badge-warning { background: #fbf1dc; border-color: #e6d3ad; color: #6b4d13; }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-surface);
+    color: var(--color-muted);
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .icon-btn:hover { background: var(--color-surface-muted); color: var(--color-ink); }
 }
+
+/* The viewer is a reading surface: keep the measure comfortable and the
+   line-height generous. */
+.law-body {
+  max-width: 65ch;
+  margin-inline: auto;
+  padding: 1.5rem 1rem 4rem;
+  font-size: 1rem;
+  line-height: 1.85;
+}
+@media (min-width: 768px) {
+  .law-body { padding: 2rem 2rem 5rem; }
+}
+
+/* Native dialogs: the browser owns focus, Esc and the backdrop. */
+dialog {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: min(85vh, 52rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  box-shadow: 0 24px 64px rgb(31 29 26 / 0.2);
+}
+dialog::backdrop { background: rgb(31 29 26 / 0.38); }
+dialog:modal { overscroll-behavior: contain; }
+dialog[open] { display: flex; flex-direction: column; }
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.dialog-body { padding: 1rem; overflow-y: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.heading-gothic { font-family: var(--font-gothic); }

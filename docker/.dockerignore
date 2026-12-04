@@ -2,6 +2,10 @@
 **/dist
 **/.vite
 **/.cache
+**/bin
+**/test-results
+**/playwright-report
+**/.pnpm-store
 .git
 .github
 .venv

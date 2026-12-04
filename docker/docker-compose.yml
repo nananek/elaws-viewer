@@ -8,16 +8,22 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"
+    env_file:
+      - ../.env
     environment:
-      NODE_ENV: production
       TZ: Asia/Tokyo
-      # Set ELAWS_AUTH_DISABLED=1 to bypass the Tailscale CGNAT
-      # allowlist (useful when fronted by a different ACL).
+      HOST: 0.0.0.0
+      PORT: 3000
+      ELAWS_DATA_DIR: /app/storage
+      ELAWS_WEB_DIR: /app/web/dist
+      # Set ELAWS_AUTH_DISABLED=1 only for isolated local development.
       ELAWS_AUTH_DISABLED: "${ELAWS_AUTH_DISABLED:-0}"
     volumes:
+      # The container runs as UID/GID 65532. Make this directory writable:
+      #   sudo chown -R 65532:65532 storage
       - ./storage:/app/storage
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
+      test: ["CMD", "/app/elaws", "healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3

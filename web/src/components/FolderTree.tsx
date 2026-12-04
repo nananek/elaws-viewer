@@ -10,6 +10,7 @@ import {
   setLawFolderApi,
 } from '../api/folders.js';
 import { deleteLaw } from '../api/laws.js';
+import { Icon } from './Icon.js';
 
 interface Props {
   folders: Folder[];
@@ -17,7 +18,7 @@ interface Props {
 }
 
 interface FolderNode {
-  folder: Folder | null; // null for the synthetic root "/" bucket
+  folder: Folder | null;
   children: FolderNode[];
   laws: DownloadedLaw[];
 }
@@ -46,11 +47,6 @@ function buildTree(folders: Folder[], laws: DownloadedLaw[]): FolderNode {
     arr.sort((a, b) => a.lawTitle.localeCompare(b.lawTitle, 'ja'));
   }
 
-  // Track which filepaths the folder tree actually covers; any law whose
-  // filepath is not in this set is an "orphan" — surfaced under a single
-  // 未分類 bucket so the user can still find every downloaded law. This
-  // happens with Catalystwo imports where a DownloadedLaw can itself act
-  // as a folder container (e.g. マイ六法/商法/保険法).
   const coveredPaths = new Set<string>([ROOT_PATH]);
 
   function makeNode(folder: Folder | null): FolderNode {
@@ -66,7 +62,6 @@ function buildTree(folders: Folder[], laws: DownloadedLaw[]): FolderNode {
 
   const tree = makeNode(null);
 
-  // Collect orphans (laws whose filepath was not visited by makeNode).
   const orphans: DownloadedLaw[] = [];
   for (const [p, arr] of byPath) {
     if (!coveredPaths.has(p)) orphans.push(...arr);
@@ -133,18 +128,17 @@ export function FolderTree({ folders, laws }: Props) {
   function renderNode(node: FolderNode, depth: number) {
     const path = node.folder?.path ?? ROOT_PATH;
     const isSynthetic = node.folder?.uuid === UNCATEGORIZED_PATH;
-    const indent = { paddingLeft: `${depth * 1}rem` };
+    const indent = { paddingLeft: `${depth * 1.25}rem` };
     const isDropTarget = dropTargetPath === path;
     return (
       <div key={path} style={indent}>
         <div
-          className={`flex items-baseline gap-2 px-1 py-1 rounded ${
-            isDropTarget ? 'bg-yellow-50 outline outline-1 outline-yellow-300' : ''
+          className={`flex flex-wrap items-center gap-1 rounded-md px-1 py-1 ${
+            isDropTarget ? 'bg-accent-soft outline outline-1 outline-accent/40' : ''
           }`}
           onDragOver={(e) => {
-            if (isSynthetic) return; // synthetic 未分類 isn't a real drop target
-            if (!e.dataTransfer.types.includes('application/x-law-filename'))
-              return;
+            if (isSynthetic) return;
+            if (!e.dataTransfer.types.includes('application/x-law-filename')) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
             setDropTargetPath(path);
@@ -158,39 +152,35 @@ export function FolderTree({ folders, laws }: Props) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                renameMut.mutate({
-                  uuid: node.folder!.uuid,
-                  title: renameValue,
-                });
+                renameMut.mutate({ uuid: node.folder!.uuid, title: renameValue });
                 setRenameTarget(null);
               }}
-              className="flex gap-1"
+              className="flex flex-1 flex-wrap items-center gap-2 py-1"
             >
+              <label htmlFor={`rename-${node.folder!.uuid}`} className="sr-only">フォルダ名</label>
               <input
+                id={`rename-${node.folder!.uuid}`}
                 autoFocus
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
-                className="text-sm px-1 border border-neutral-300 rounded"
+                className="input max-w-xs"
               />
-              <button type="submit" className="text-xs text-ink underline">
-                保存
-              </button>
-              <button
-                type="button"
-                onClick={() => setRenameTarget(null)}
-                className="text-xs text-neutral-500 underline"
-              >
+              <button type="submit" className="btn btn-primary btn-sm">保存</button>
+              <button type="button" onClick={() => setRenameTarget(null)} className="btn btn-ghost btn-sm">
                 取消
               </button>
             </form>
           ) : (
             <>
-              <span className="heading-gothic text-sm font-semibold">
-                {isSynthetic
-                  ? `📦 ${node.folder!.title}`
-                  : node.folder
-                    ? `📁 ${node.folder.title}`
-                    : '🏠 ルート'}
+              <span className="inline-flex min-w-0 items-center gap-1.5 py-1 font-semibold text-ink">
+                <Icon
+                  name={isSynthetic ? 'archive' : node.folder ? 'folder' : 'home'}
+                  size={16}
+                  className="shrink-0 text-accent"
+                />
+                <span className="truncate">
+                  {isSynthetic ? node.folder!.title : node.folder ? node.folder.title : 'ルート'}
+                </span>
               </span>
               {!isSynthetic && (
                 <button
@@ -201,10 +191,11 @@ export function FolderTree({ folders, laws }: Props) {
                       parentUuid: node.folder?.uuid ?? null,
                     })
                   }
-                  className="text-xs text-neutral-500 underline hover:text-ink"
+                  className="btn btn-ghost btn-sm"
                   title="子フォルダを追加"
                 >
-                  + 子
+                  <Icon name="plus" size={14} />
+                  子フォルダ
                 </button>
               )}
               {node.folder && !isSynthetic && (
@@ -215,18 +206,17 @@ export function FolderTree({ folders, laws }: Props) {
                       setRenameTarget(node.folder!.uuid);
                       setRenameValue(node.folder!.title);
                     }}
-                    className="text-xs text-neutral-500 underline hover:text-ink"
+                    className="btn btn-ghost btn-sm"
                   >
                     名前変更
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      if (!confirm(`フォルダ「${node.folder!.title}」を削除しますか?`))
-                        return;
+                      if (!confirm(`フォルダ「${node.folder!.title}」を削除しますか?`)) return;
                       deleteMut.mutate(node.folder!.uuid);
                     }}
-                    className="text-xs text-red-600 underline hover:text-red-800"
+                    className="btn btn-ghost btn-sm text-danger hover:bg-danger-soft hover:text-danger"
                   >
                     削除
                   </button>
@@ -235,7 +225,8 @@ export function FolderTree({ folders, laws }: Props) {
             </>
           )}
         </div>
-        <ul className="ml-4">
+
+        <ul className="ml-5 border-l border-border pl-2">
           {node.laws.map((law) => (
             <li
               key={law.uuid}
@@ -245,40 +236,32 @@ export function FolderTree({ folders, laws }: Props) {
                 e.dataTransfer.setData('application/x-law-filename', law.filename);
               }}
               data-testid="folder-tree-law"
-              className="px-1 cursor-grab active:cursor-grabbing group"
+              className="group flex items-center gap-1"
             >
-              <div className="flex items-baseline gap-2">
-                <Link
-                  to="/law/$lawId"
-                  params={{ lawId: law.filename }}
-                  draggable={false}
-                  className="block flex-1 min-w-0 px-2 py-1 rounded hover:bg-neutral-100 text-sm"
-                >
-                  <div className="flex justify-between gap-3 items-baseline">
-                    <span className="truncate">{law.lawTitle}</span>
-                    <span className="text-xs text-neutral-500 truncate">
-                      {law.lawNum}
-                    </span>
-                  </div>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      !confirm(`「${law.lawTitle}」を削除しますか?\n(ハイライト等は保持されます)`)
-                    ) {
-                      return;
-                    }
-                    deleteLawMut.mutate(law.filename);
-                  }}
-                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-xs text-red-600 underline hover:text-red-800 px-1"
-                  title="この法令をフォルダから削除"
-                  data-testid="folder-tree-law-delete"
-                  aria-label={`${law.lawTitle} を削除`}
-                >
-                  削除
-                </button>
-              </div>
+              <Link
+                to="/law/$lawId"
+                params={{ lawId: law.filename }}
+                draggable={false}
+                className="min-w-0 flex-1 rounded-md px-2 py-2 text-base text-ink hover:bg-surface-muted"
+              >
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                  <span className="truncate font-medium">{law.lawTitle}</span>
+                  <span className="text-sm text-muted">{law.lawNum}</span>
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!confirm(`「${law.lawTitle}」を削除しますか?\n(ハイライト等は保持されます)`)) return;
+                  deleteLawMut.mutate(law.filename);
+                }}
+                className="btn btn-ghost btn-sm text-danger opacity-0 hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                title="この法令を一覧から削除"
+                data-testid="folder-tree-law-delete"
+                aria-label={`${law.lawTitle} を削除`}
+              >
+                削除
+              </button>
             </li>
           ))}
         </ul>

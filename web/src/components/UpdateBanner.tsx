@@ -1,9 +1,10 @@
 import { performUpdateReload, useUpdate } from '../state/update.js';
+import { Icon } from './Icon.js';
 
 /**
  * Shown when the X-App-Version observed from the server doesn't match the
- * one baked into this bundle. Clicking the button unregisters the active
- * SW and reloads, so the new code is in effect immediately.
+ * one baked into this bundle. Clicking the button reloads so the new code is
+ * in effect immediately.
  */
 export function UpdateBanner() {
   const updateAvailable = useUpdate((s) => s.updateAvailable);
@@ -16,19 +17,17 @@ export function UpdateBanner() {
     <div
       role="status"
       data-update-banner
-      className="shrink-0 w-full bg-amber-100 border-b border-amber-300 px-4 py-2 text-sm flex items-center gap-3"
+      className="flex w-full shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface-muted px-4 py-2 text-sm text-ink"
     >
-      <span aria-hidden="true">↻</span>
-      <span className="text-amber-900">
-        新しいバージョンが利用可能です
-        <span className="ml-2 font-mono text-xs opacity-60">
-          {clientVersion} → {serverVersion}
-        </span>
+      <Icon name="download" size={16} className="text-accent" />
+      <span>新しいバージョンが利用可能です</span>
+      <span className="font-mono text-xs text-muted">
+        {clientVersion} → {serverVersion}
       </span>
       <button
         type="button"
         onClick={() => { void performUpdateReload(); }}
-        className="ml-auto px-3 py-1 rounded border border-amber-400 bg-amber-200 hover:bg-amber-300 text-amber-900"
+        className="btn btn-primary btn-sm ml-auto"
       >
         リロード
       </button>

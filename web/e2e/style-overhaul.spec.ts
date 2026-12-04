@@ -13,16 +13,16 @@ test.describe('Phase 10 PR B — paper-like style overhaul (#3)', () => {
     await installApiMocks(page, state);
   });
 
-  test('paper background + 明朝 body font are applied', async ({ page }) => {
+  test('warm off-white background + sans body font are applied', async ({ page }) => {
     await page.goto(`/law/${LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
 
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    // #faf6ee → rgb(250, 246, 238)
-    expect(bg).toBe('rgb(250, 246, 238)');
+    // #f7f4ee → rgb(247, 244, 238)
+    expect(bg).toBe('rgb(247, 244, 238)');
 
     const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-    expect(bodyFont).toMatch(/Mincho|Serif|serif/i);
+    expect(bodyFont).toMatch(/Sans|system-ui|sans-serif/i);
   });
 
   test('dark-mode wiring is gone (no ThemeToggle, no .dark on <html>)', async ({ page }) => {
@@ -123,9 +123,9 @@ test.describe('Phase 10 PR B — paper-like style overhaul (#3)', () => {
     expect(targetTop!).toBeGreaterThanOrEqual(stickyBottom! - 4);
   });
 
-  test('PWA manifest uses cream theme/background color', async ({ page }) => {
+  test('PWA manifest uses the warm off-white theme/background color', async ({ page }) => {
     await page.goto(`/`);
     const themeColor = await page.locator('meta[name="theme-color"]').getAttribute('content');
-    expect(themeColor?.toLowerCase()).toBe('#faf6ee');
+    expect(themeColor?.toLowerCase()).toBe('#f7f4ee');
   });
 });
