@@ -18,15 +18,17 @@ test.describe('六法の基本組版', () => {
     await installApiMocks(page, state);
   });
 
-  test('条文本文は1字下げ、項番号付き段落は行頭', async ({ page }) => {
+  test('項は第1項を含む全項に丸数字が付き、本文は行頭', async ({ page }) => {
     await page.goto(`/law/${REAL_MINPO_LAW_ID}`);
     const first = page.locator('[data-anchor="条1/項1"]');
-    const numbered = page.locator('[data-anchor="条1/項2"]');
+    const second = page.locator('[data-anchor="条1/項2"]');
     await expect(first).toBeVisible();
-    await expect(numbered).toBeVisible();
+    await expect(second).toBeVisible();
 
-    expect(await first.evaluate((el) => getComputedStyle(el).textIndent)).toBe('16px');
-    expect(await numbered.evaluate((el) => getComputedStyle(el).textIndent)).toBe('0px');
+    expect(await first.evaluate((el) => getComputedStyle(el).textIndent)).toBe('0px');
+    expect(await second.evaluate((el) => getComputedStyle(el).textIndent)).toBe('0px');
+    await expect(first).toContainText(/^①/);
+    await expect(second).toContainText(/^②/);
   });
 
   test('号は1字下げ + ぶら下げインデント', async ({ page }) => {

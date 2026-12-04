@@ -185,13 +185,16 @@
   line-height: 1.85;
 }
 
-/* 六法の基本組版: 条文本文は書き出しを1字下げ、項番号付き段落は行頭、
-   号は本文より1字下げて折り返しをさらに下げる（ぶら下げ）。 */
+/* 六法の基本組版: 項は第1項を含む全項に丸数字①を置き、本文は行頭から。
+   号は本文より1字下げ、折り返しをさらに1字下げる（ぶら下げ）。 */
 .law-paragraph {
-  text-indent: 1em;
-}
-.law-paragraph--numbered {
   text-indent: 0;
+}
+.law-paragraph-num,
+.law-item-num {
+  display: inline-block;
+  width: 1em;
+  color: inherit;
 }
 .law-item {
   display: block;

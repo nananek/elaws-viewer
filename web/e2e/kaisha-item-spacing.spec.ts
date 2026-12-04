@@ -45,7 +45,7 @@ test.describe('会社法第二条 — itemSentence間スペース (regression: �
     // If wrapped to a new line, that's also fine — the spacer was rendered.
   });
 
-  test('itemTitle (「一」) と itemSentence (「会社」) の間も離れている (既存の mr-1)', async ({ page }) => {
+  test('itemTitle (「一」) の本文はぶら下げ位置（1字右）に揃う', async ({ page }) => {
     await page.goto(`/law/${REAL_KAISHA_LAW_ID}`);
     await page.locator('[data-anchor="条2/項1/号1"]').waitFor({ state: 'visible' });
     const title = page.locator('[data-anchor="条2/項1/号1/番号"]');
@@ -55,8 +55,10 @@ test.describe('会社法第二条 — itemSentence間スペース (regression: �
     const termRect = await firstLineRect(term);
     if (!titleRect || !termRect) throw new Error('rect missing');
     if (Math.abs(titleRect.y - termRect.y) < 4) {
-      const gap = termRect.x - (titleRect.x + titleRect.width);
-      expect(gap).toBeGreaterThan(1);
+      // 号番号は1字下げ、本文はその1字右（= 折り返し位置）から始まる。
+      const offset = termRect.x - titleRect.x;
+      expect(offset).toBeGreaterThanOrEqual(14);
+      expect(offset).toBeLessThanOrEqual(18);
     }
   });
 });
