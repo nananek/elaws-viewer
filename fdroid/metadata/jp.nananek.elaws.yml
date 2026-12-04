@@ -1,0 +1,15 @@
+Categories:
+  - Reading
+License: MIT
+AuthorName: nananek
+SourceCode: https://github.com/nananek/elaws-viewer
+IssueTracker: https://github.com/nananek/elaws-viewer/issues
+Summary: 個人用の法令ビューア
+Description: |
+  e-Gov 法令API から取得した法令を読むための個人用ビューアです。
+  ハイライト、ブックマーク、法令内検索、横断検索を使えます。
+  サーバーは同じリポジトリの Go バックエンドを Tailscale 内で動かす前提です。
+RepoType: git
+Repo: https://github.com/nananek/elaws-viewer.git
+AutoUpdateMode: None
+UpdateCheckMode: None

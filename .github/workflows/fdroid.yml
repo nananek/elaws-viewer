@@ -1,0 +1,144 @@
+name: fdroid
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install fdroidserver
+        run: |
+          python3 -m pip install --user --upgrade fdroidserver
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION_NAME=0.1.0" >> "$GITHUB_ENV"
+          fi
+          echo "VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      - name: Prepare release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 secret is required" >&2
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/release.jks
+          cat > android/keystore.properties <<EOF
+          storeFile=release.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+
+      - name: Build release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease \
+            -PversionCode="$VERSION_CODE" \
+            -PversionName="$VERSION_NAME" \
+            --no-daemon
+
+      - name: Build F-Droid repository
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$FDROID_KEYSTORE_BASE64" ]; then
+            echo "FDROID_KEYSTORE_BASE64 secret is required" >&2
+            exit 1
+          fi
+          mkdir -p fdroid/repo
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "fdroid/repo/jp.nananek.elaws_${VERSION_CODE}.apk"
+          echo "$FDROID_KEYSTORE_BASE64" | base64 -d > fdroid/keystore.jks
+          cat >> fdroid/config.yml <<EOF
+          keystore: keystore.jks
+          repo_keyalias: ${FDROID_KEY_ALIAS}
+          keystorepass: ${FDROID_KEYSTORE_PASSWORD}
+          keypass: ${FDROID_KEY_PASSWORD}
+          EOF
+          cd fdroid
+          fdroid update --verbose
+
+      - name: Build Pages artifact
+        env:
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+        run: |
+          FINGERPRINT=$(keytool -list -v \
+            -keystore fdroid/keystore.jks \
+            -alias "$FDROID_KEY_ALIAS" \
+            -storepass "$FDROID_KEYSTORE_PASSWORD" \
+            | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
+          if [ -z "$FINGERPRINT" ]; then
+            echo "could not read F-Droid repo fingerprint" >&2
+            exit 1
+          fi
+          mkdir -p public/fdroid
+          cp -r fdroid/repo public/fdroid/repo
+          cp docs/fdroid-repo-qr.png public/fdroid/qr.png
+          sed \
+            -e "s|__REPO_URL__|https://nananek.github.io/elaws-viewer/fdroid/repo|g" \
+            -e "s|__FINGERPRINT__|$FINGERPRINT|g" \
+            fdroid/landing.html > public/fdroid/index.html
+          cat > public/index.html <<'EOF'
+          <!doctype html><meta charset="utf-8">
+          <meta http-equiv="refresh" content="0; url=fdroid/">
+          <title>elaws-viewer</title>
+          <a href="fdroid/">F-Droid リポジトリ</a>
+          EOF
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

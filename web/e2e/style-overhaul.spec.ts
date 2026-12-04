@@ -23,6 +23,11 @@ test.describe('Phase 10 PR B — paper-like style overhaul (#3)', () => {
 
     const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
     expect(bodyFont).toMatch(/Sans|system-ui|sans-serif/i);
+
+    const lawFont = await page
+      .locator('.law-body')
+      .evaluate((el) => getComputedStyle(el).fontFamily);
+    expect(lawFont).toMatch(/Mincho|Serif|serif/i);
   });
 
   test('dark-mode wiring is gone (no ThemeToggle, no .dark on <html>)', async ({ page }) => {

@@ -45,6 +45,37 @@
   継続的な Realm 相互運用はしない。
 - フロントの `.realm` import/export UI は JSON の import/export に置き換える。
 
+## 2026-12: Android アプリを追加する
+
+### 決定
+
+- Kotlin + Jetpack Compose + Material3 で実装する。
+- `minSdk 26` / `targetSdk 35` / `compileSdk 35`。Pixel 10a は 1080×2424 / 420dpi
+  の Pixel 10 プロファイルでエミュレータ確認する。
+- edge-to-edge を有効にし、`WindowInsets.safeDrawing` と
+  `WindowInsets.navigationBars` で上端・下端を処理する。
+- 法律本文は明朝体（`FontFamily.Serif`）、UI はゴシック体にする。
+  Web も同じく `.law-body` だけ明朝体にする。web-design の「1 フォント」原則からの
+  意図的な例外で、ユーザーの明示的な要望による。
+- アイコンは文字（六法）を使わず、本のシルエットに統一する。文字組み・カーニングの
+  問題をなくし、Web/PWA/Android で同じ意匠にする。
+- F-Droid は GitHub Pages 上の自前リポジトリとして配布する。APK 署名と
+  index 署名は GitHub Actions secrets で扱い、鍵はコミットしない。
+
+### 理由
+
+- Web の配色・余白・タイポグラフィを Compose にそのまま移植しやすい。
+- Pixel 10a のパンチホール / ジェスチャーナビゲーション下でもコンテンツを欠けない。
+- 法律本文の可読性は明朝体の方が高く、ユーザーの既存の読み方に合う。
+- 自前 F-Droid リポジトリなら、f-droid.org の審査を待たずに更新を配布できる。
+
+### 却下した案
+
+- XML Views: Compose より画面遷移・状態管理・insets の記述が冗長になる。
+- Flutter: Web とのデザイン共有はできるが、Android の insets と F-Droid ビルドを
+  別途作り直す必要がある。
+- 文字入りアイコン: フォント依存とカーニング調整が残るため、今回の指摘を再発しやすい。
+
 ### テスト方針
 
 - Go: 設定・認証・XML パーサ・ストア・API のユニットテスト。

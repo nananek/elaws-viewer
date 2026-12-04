@@ -1,0 +1,5 @@
+repo_url: https://nananek.github.io/elaws-viewer/fdroid/repo
+repo_name: elaws-viewer
+repo_description: 個人用の法令ビューア
+archive_older: 0
+make_current_version_link: false

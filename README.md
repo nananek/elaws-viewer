@@ -122,6 +122,32 @@ cd ..
 法令本文のキャッシュと開いているタブは `storage/cache.db` にそのまま残るため、
 再ダウンロードは不要です。Realm の継続的な相互運用は行いません。
 
+## Android / F-Droid
+
+Android アプリは `android/` にあります。Kotlin + Jetpack Compose で、Web と同じ配色・余白・文字組みを使っています。
+
+F-Droid リポジトリ:
+
+```
+https://nananek.github.io/elaws-viewer/fdroid/repo
+```
+
+![F-Droid リポジトリ登録用 QR](docs/fdroid-repo-qr.png)
+
+F-Droid の「リポジトリ」画面で QR コードを読み取るか、上の URL を追加してください。
+ビルド、署名、Pages へのデプロイ手順は [docs/fdroid.md](docs/fdroid.md) にあります。
+
+開発用ビルド:
+
+```bash
+cd android
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+```
+
+debug ビルドの接続先初期値は `http://10.0.2.2:3000`（エミュレータからホスト）です。
+実機ではログイン画面で Tailscale 経由の HTTPS URL を入力します。
+
 ## キーボードショートカット
 
 | キー | 動作 |
