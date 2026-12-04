@@ -48,15 +48,14 @@ RUN go build -trimpath -ldflags="-s -w" -o /out/elaws ./cmd/elaws \
 # -----------------------------------------------------------------------------
 # Stage 3: minimal runtime
 #
-# gcr.io/distroless is the preferred runtime, but it is not reachable from every
-# build environment. `scratch` gives the same properties here: static binary,
-# no shell, no package manager, numeric non-root user (65532).
+# distroless static:nonroot supplies CA certificates and the passwd entry for
+# UID 65532, with no shell or package manager. The binary is pure Go
+# (CGO disabled), so the image stays minimal.
 # -----------------------------------------------------------------------------
-FROM scratch AS runtime
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime
 
 ARG APP_VERSION=dev
 
-COPY --from=gobuild /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=gobuild /out/elaws /app/elaws
 COPY --from=web /src/web/dist /app/web/dist
 COPY --from=gobuild --chown=65532:65532 /out/storage /app/storage
