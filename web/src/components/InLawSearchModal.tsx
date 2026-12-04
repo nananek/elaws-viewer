@@ -96,6 +96,7 @@ function searchBody(nodes: LawNode[], q: string, limit = 200): Hit[] {
       'sentence',
       'paragraphSentence',
       'itemSentence',
+      'itemColumn',
       'articleTitle',
       'articleCaption',
     ];

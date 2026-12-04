@@ -185,19 +185,58 @@
   line-height: 1.85;
 }
 
-/* 六法の基本組版: 項は第1項を含む全項に丸数字①を置き、本文は行頭から。
-   号は本文より1字下げ、折り返しをさらに1字下げる（ぶら下げ）。 */
-.law-paragraph {
-  text-indent: 0;
-}
+/* e-Gov のマークアップに沿った六法組版:
+   - 条・項・号の番号、条文見出し、括弧書きはゴシック
+   - 地の文だけ明朝
+   - 本文中の括弧はグレーで少し小さく
+   - インデントは margin-left + text-indent のぶら下げで表現する */
+.law-body :is(h1, h2, h3, h4, h5, h6),
+.law-article-title,
+.law-article-caption,
 .law-paragraph-num,
 .law-item-num {
-  display: inline-block;
-  width: 1em;
-  color: inherit;
+  font-family: var(--font-gothic);
 }
+.law-article-caption {
+  margin-left: 1em;
+  font-weight: 700;
+}
+.law-article-line,
+.law-paragraph-line {
+  padding-left: 1em;
+  text-indent: -1em;
+}
+.law-article-title,
+.law-paragraph-num,
+.law-item-num {
+  font-weight: 700;
+}
+.law-paragraph,
 .law-item {
-  display: block;
+  margin-block: 0.2em;
+}
+.law-item-line {
+  text-indent: -1em;
+}
+.law-item-depth-0 { padding-left: 2em; }
+.law-item-depth-1 { padding-left: 3em; }
+.law-item-depth-2 { padding-left: 4em; }
+.law-item-depth-3 { padding-left: 5em; }
+.law-item-depth-4 { padding-left: 6em; }
+.law-item-depth-5 { padding-left: 7em; }
+.law-paren {
+  font-family: var(--font-gothic);
+  color: var(--color-muted);
+  font-size: 0.9em;
+}
+/* 長い法令でも初期レイアウトが全条文を抱え込まないようにする。 */
+.law-article {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24rem;
+}
+nav[aria-label="目次"] li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1.8rem;
 }
 @media (min-width: 768px) {
   .law-body { padding: 2rem 2rem 5rem; }

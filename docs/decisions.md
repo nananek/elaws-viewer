@@ -54,11 +54,11 @@
   の Pixel 10 プロファイルでエミュレータ確認する。
 - edge-to-edge を有効にし、`WindowInsets.safeDrawing` と
   `WindowInsets.navigationBars` で上端・下端を処理する。
-- 法律本文は明朝体（`FontFamily.Serif`）、UI はゴシック体にする。
-  Web も同じく `.law-body` だけ明朝体にする。web-design の「1 フォント」原則からの
-  意図的な例外で、ユーザーの明示的な要望による。
-- アイコンは文字（六法）を使わず、本のシルエットに統一する。文字組み・カーニングの
-  問題をなくし、Web/PWA/Android で同じ意匠にする。
+- 法律本文は e-Gov のマークアップに沿って組む。本文だけ明朝体、条項号番・条文見出し・
+  括弧書きはゴシック体。本文中の括弧はグレーで少し小さくする。Web/Android 共通。
+- 条文番号と第1項は同じ行に置き、項番号は e-Gov の表記（２、３…）をそのまま使う。
+  XML に ParagraphNum が無い法令（憲法など）だけ、第2項以降に丸数字を補う。
+- アイコンはクリーム地 + 明朝「六法」に統一する。
 - F-Droid は GitHub Pages 上の自前リポジトリとして配布する。APK 署名と
   index 署名は GitHub Actions secrets で扱い、鍵はコミットしない。
 

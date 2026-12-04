@@ -60,7 +60,7 @@ class LawViewModel(
                 val siblings = repository.laws()
                     .filter { it.lawNum == body.lawNum }
                     .map { it.filename }
-                val revisionStatus = if (siblings.size > 1) {
+                val revisionStatus = if (siblings.isNotEmpty()) {
                     computeRevisionStatus(body.lawId, siblings)
                 } else {
                     null

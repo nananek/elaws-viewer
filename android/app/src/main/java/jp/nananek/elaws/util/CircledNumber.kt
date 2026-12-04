@@ -1,8 +1,9 @@
 package jp.nananek.elaws.util
 
 /**
- * 六法の項番号は、第1項を含むすべての項に丸数字を付ける。
- * 1〜20 は ①〜⑳、21〜35 は ㉑〜㉟、36〜50 は ㊱〜㊿ を使う。
+ * e-Gov の HTML が段落番号を補っている法令（憲法など、XML の ParagraphNum が
+ * 空のもの）で、第2項以降の番号として使う。第1項は条文番号と同じ行なので
+ * 呼び出さない。
  */
 fun circledNumber(value: Int): String = when {
     value in 1..20 -> (0x2460 + value - 1).toChar().toString()

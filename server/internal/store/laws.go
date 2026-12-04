@@ -137,7 +137,7 @@ func (s *Store) ReindexLaw(lawID string, body *model.LawBody) error {
 			}
 		}
 		if n.Text != "" && (n.Kind == "sentence" || n.Kind == "paragraphSentence" ||
-			n.Kind == "itemSentence" || n.Kind == "text" || n.Kind == "articleTitle") {
+			n.Kind == "itemSentence" || n.Kind == "itemColumn" || n.Kind == "text" || n.Kind == "articleTitle") {
 			_, _ = stmt.Exec(lawID, n.Anchor, n.Row, title, n.Text)
 		}
 		for _, c := range n.Children {

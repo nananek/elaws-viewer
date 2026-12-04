@@ -97,7 +97,7 @@ export interface LawNode {
     | 'part' | 'chapter' | 'section' | 'subsection' | 'division'
     | 'article' | 'articleCaption' | 'articleTitle'
     | 'paragraph' | 'paragraphNum' | 'paragraphSentence'
-    | 'item' | 'itemTitle' | 'itemSentence'
+    | 'item' | 'itemTitle' | 'itemSentence' | 'itemColumn'
     | 'sentence'
     | 'text';
   /** raw text content (concatenated). Empty for container nodes. */
