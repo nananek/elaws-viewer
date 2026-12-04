@@ -300,6 +300,18 @@ func (r *statusRecorder) WriteHeader(status int) {
 	r.ResponseWriter.WriteHeader(status)
 }
 
+// Flush forwards to the underlying writer so SSE handlers keep working
+// through the logging wrapper. Without this, the wrapper hides
+// http.Flusher and handleEvents rejects the connection.
+func (r *statusRecorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap lets http.ResponseController reach the original writer.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
 func statusOf(w http.ResponseWriter) int {
 	if sr, ok := w.(*statusRecorder); ok && sr.status != 0 {
 		return sr.status
