@@ -366,26 +366,6 @@ export function LawViewer({ body }: Props) {
             </div>
             <div className="ml-auto flex items-center gap-2">
               <TabSwitcher currentLawId={body.lawId} />
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                className="btn btn-secondary btn-sm"
-                title="法令内をテキスト検索 (/ キー)"
-                data-testid="in-law-search-button"
-              >
-                <Icon name="search" size={16} />
-                <span className="hidden sm:inline">検索</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setJumpOpen(true)}
-                className="btn btn-secondary btn-sm"
-                title="条文番号ジャンプ (= キー)"
-                data-testid="anchor-jump-button"
-              >
-                <Icon name="keypad" size={16} />
-                <span className="hidden sm:inline">条文ジャンプ</span>
-              </button>
             </div>
           </div>
         </div>
@@ -442,6 +422,31 @@ export function LawViewer({ body }: Props) {
           />
         )}
       </section>
+
+      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+        <button
+          type="button"
+          onClick={() => setJumpOpen(true)}
+          className="btn btn-primary rounded-full shadow-lg"
+          title="条文番号ジャンプ (= キー)"
+          aria-label="条文ジャンプ"
+          data-testid="anchor-jump-button"
+        >
+          <Icon name="keypad" size={18} />
+          <span className="hidden sm:inline">条文ジャンプ</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          className="btn btn-secondary rounded-full shadow-lg"
+          title="法令内をテキスト検索 (/ キー)"
+          aria-label="法令内検索"
+          data-testid="in-law-search-button"
+        >
+          <Icon name="search" size={18} />
+          <span className="hidden sm:inline">検索</span>
+        </button>
+      </div>
     </div>
   );
 }

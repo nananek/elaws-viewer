@@ -102,7 +102,7 @@ test.describe('Mobile: in-law search reachable via button (no keyboard)', () => 
     await installApiMocks(page, state);
   });
 
-  test('header "検索" button opens the in-law search modal and it works', async ({ page }) => {
+  test('floating "検索" button opens the in-law search modal and it works', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
@@ -247,5 +247,30 @@ test.describe('条文ジャンプ must not scroll the chrome off-screen', () => 
     }));
     expect(win.y).toBe(0);
     expect(win.overflow).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe('Floating law actions', () => {
+  test.beforeEach(async ({ page }) => {
+    const state = createMockState();
+    await installApiMocks(page, state);
+  });
+
+  test('help is bottom-left; jump and search are bottom-right', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
+    await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
+
+    const help = await page.getByTestId('shortcut-help-button').boundingBox();
+    const jump = await page.getByTestId('anchor-jump-button').boundingBox();
+    const search = await page.getByTestId('in-law-search-button').boundingBox();
+    if (!help || !jump || !search) throw new Error('floating button missing');
+
+    expect(help.x + help.width).toBeLessThanOrEqual(PHONE.width / 2);
+    expect(jump.x).toBeGreaterThan(PHONE.width / 2);
+    expect(search.x).toBeGreaterThan(PHONE.width / 2);
+    expect(help.y).toBeGreaterThan(PHONE.height * 0.7);
+    expect(jump.y).toBeGreaterThan(PHONE.height * 0.5);
+    expect(search.y).toBeGreaterThan(PHONE.height * 0.5);
   });
 });

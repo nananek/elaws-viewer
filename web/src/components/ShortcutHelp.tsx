@@ -57,7 +57,7 @@ export function ShortcutHelp() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="icon-btn fixed bottom-4 right-4 z-40 rounded-full"
+        className="icon-btn fixed bottom-4 left-4 z-40 rounded-full"
         aria-label="キーボードショートカット (g / で開閉)"
         title="キーボードショートカット (g / で開閉)"
         data-testid="shortcut-help-button"
