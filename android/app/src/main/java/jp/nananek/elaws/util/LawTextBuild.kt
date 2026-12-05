@@ -417,8 +417,9 @@ private fun applyBlockStyle(
 }
 
 /**
- * 本文中の（…）をゴシック・グレー・少し小さめにする。e-Gov の HTML と同じ
- * 見え方だが、行構造と選択範囲には影響しないよう同一 run 内の span で処理する。
+ * 本文中の（…）をグレー・少し小さめにする。フォントは本文の明朝を継承する。
+ * e-Gov の HTML と同じ見え方だが、行構造と選択範囲には影響しないよう
+ * 同一 run 内の span で処理する。
  */
 private fun applyParentheticalStyles(
     builder: SpannableStringBuilder,
@@ -440,7 +441,6 @@ private fun applyParentheticalStyles(
                     if (depth == 0 && segmentStart >= 0) {
                         val s = start + segmentStart
                         val e = start + i + 1
-                        builder.setSpan(TypefaceSpan("sans-serif"), s, e, flags)
                         builder.setSpan(ForegroundColorSpan(ElawsMuted.toArgb()), s, e, flags)
                         builder.setSpan(RelativeSizeSpan(0.9f), s, e, flags)
                         segmentStart = -1

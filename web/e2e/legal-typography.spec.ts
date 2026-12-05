@@ -11,7 +11,7 @@ import {
  *   - 条番号と第1項は同じ行（条番号 + 全角スペース + 本文）
  *   - 項番号は e-Gov の表記のまま（第1項は番号なし、第2項は「２」）
  *   - 条・項・号の番号、条文見出し、括弧書きはゴシック
- *   - 地の文だけ明朝。本文中の括弧はグレーで少し小さい
+ *   - 地の文と本文中の括弧は明朝。本文中の括弧はグレーで少し小さい
  *   - インデントは margin-left + text-indent のぶら下げ
  */
 test.describe('六法の基本組版 (e-Gov markup)', () => {
@@ -54,7 +54,7 @@ test.describe('六法の基本組版 (e-Gov markup)', () => {
     expect(bodyFont.toLowerCase()).toMatch(/mincho|serif/);
   });
 
-  test('本文中の括弧はゴシック・グレー・小さめ', async ({ page }) => {
+  test('本文中の括弧は明朝のままグレー・小さめ', async ({ page }) => {
     await page.goto(`/law/${REAL_KAISHA_LAW_ID}`);
     const paren = page.locator('.law-paren').first();
     await expect(paren).toBeVisible();
@@ -64,13 +64,15 @@ test.describe('六法の基本組版 (e-Gov markup)', () => {
       const parent = getComputedStyle(el.parentElement!);
       return {
         font: s.fontFamily,
+        parentFont: parent.fontFamily,
         size: parseFloat(s.fontSize),
         parentSize: parseFloat(parent.fontSize),
         color: s.color,
         parentColor: parent.color,
       };
     });
-    expect(style.font.toLowerCase()).toContain('sans');
+    expect(style.font).toBe(style.parentFont);
+    expect(style.font.toLowerCase()).toMatch(/mincho|serif/);
     expect(style.size).toBeLessThan(style.parentSize);
     expect(style.color).not.toBe(style.parentColor);
   });

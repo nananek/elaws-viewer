@@ -186,8 +186,8 @@
 }
 
 /* e-Gov のマークアップに沿った六法組版:
-   - 条・項・号の番号、条文見出し、括弧書きはゴシック
-   - 地の文だけ明朝
+   - 条・項・号の番号、条文見出し、条文見出しの括弧書きはゴシック
+   - 地の文と本文中の括弧は明朝
    - 本文中の括弧はグレーで少し小さく
    - インデントは margin-left + text-indent のぶら下げで表現する */
 .law-body :is(h1, h2, h3, h4, h5, h6),
@@ -225,7 +225,7 @@
 .law-item-depth-4 { padding-left: 6em; }
 .law-item-depth-5 { padding-left: 7em; }
 .law-paren {
-  font-family: var(--font-gothic);
+  font-family: inherit;
   color: var(--color-muted);
   font-size: 0.9em;
 }

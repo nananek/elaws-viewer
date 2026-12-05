@@ -28,9 +28,10 @@ function splitParentheticals(text: string): Array<{ text: string; paren: boolean
 }
 
 /**
- * Render running text. Parenthetical segments (（…）) are Gothic, muted and
- * slightly smaller; the rest inherits the Mincho body face. Text nodes are
- * split, but their concatenation is unchanged so selection offsets stay valid.
+ * Render running text. Parenthetical segments (（…）) are muted and slightly
+ * smaller but keep the Mincho body face; the rest also inherits Mincho. Text
+ * nodes are split, but their concatenation is unchanged so selection offsets
+ * stay valid.
  */
 function renderInlineText(text: string): JSX.Element[] {
   return splitParentheticals(text).map((part, i) =>
