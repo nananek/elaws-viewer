@@ -72,6 +72,13 @@ private sealed interface TabRow {
     data object SectionTitle : TabRow
 }
 
+private fun tabRowKey(row: TabRow): String = when (row) {
+    is TabRow.Header -> "header-${row.group.uuid}"
+    is TabRow.Item -> "item-${row.group.uuid}-${row.item.uuid}"
+    is TabRow.Temporary -> "temporary-${row.tab.lawId}"
+    TabRow.SectionTitle -> "section-temporary"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoppoTabSheet(
@@ -151,11 +158,13 @@ fun RoppoTabSheet(
             else -> false
         }
     }
-    LaunchedEffect(activeIndex, rows.size, set.uuid, needle) {
-        if (activeIndex < 0 || needle.isNotEmpty()) return@LaunchedEffect
+    var didAutoScroll by remember(set.uuid, currentLawId) { mutableStateOf(false) }
+    LaunchedEffect(activeIndex, didAutoScroll, needle) {
+        if (didAutoScroll || activeIndex < 0 || needle.isNotEmpty()) return@LaunchedEffect
         delay(60)
         val half = listState.layoutInfo.viewportSize.height / 2
         listState.scrollToItem(activeIndex, -half)
+        didAutoScroll = true
     }
 
     ModalBottomSheet(
@@ -249,8 +258,8 @@ fun RoppoTabSheet(
                     .weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
             ) {
-                items(rows.size) { index ->
-                    when (val row = rows[index]) {
+                items(rows, key = { tabRowKey(it) }) { row ->
+                    when (row) {
                         is TabRow.SectionTitle -> Text(
                             "一時タブ",
                             style = MaterialTheme.typography.labelMedium,
