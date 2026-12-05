@@ -178,6 +178,15 @@ class LawBodyView(context: Context) : FrameLayout(context) {
     private fun flashRange(anchor: String) {
         val built = build ?: return
         val range = resolveAnchorRange(built.index, anchor, null) ?: return
+        val layout = textView.layout ?: return
+        val textLength = textView.text.length
+        val startOffset = range.start.coerceIn(0, (textLength - 1).coerceAtLeast(0))
+        val endOffset = (range.end - 1).coerceIn(startOffset, (textLength - 1).coerceAtLeast(startOffset))
+        val firstLine = layout.getLineForOffset(startOffset)
+        val cappedLastLine = minOf(layout.getLineForOffset(endOffset), firstLine + 2)
+        val flashStart = layout.getLineStart(firstLine)
+        val flashEnd = layout.getLineEnd(cappedLastLine)
+        if (flashEnd <= flashStart) return
         val spannable = textView.text as? Spannable ?: return
         flashAnimator?.cancel()
         flashSpan?.let { spannable.removeSpan(it) }
@@ -185,15 +194,21 @@ class LawBodyView(context: Context) : FrameLayout(context) {
         val red = Color.red(base)
         val green = Color.green(base)
         val blue = Color.blue(base)
+        val peakAlpha = 70
         val span = TightBackgroundSpan(
-            Color.argb(46, red, green, blue),
+            Color.argb(peakAlpha, red, green, blue),
         ) { textView.layout }
         flashSpan = span
-        spannable.setSpan(span, range.start, range.end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        val animator = ValueAnimator.ofFloat(46f, 0f).apply {
-            duration = 700
+        spannable.setSpan(span, flashStart, flashEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1500
             addUpdateListener { anim ->
-                val alpha = (anim.animatedValue as Float).toInt().coerceIn(0, 255)
+                val progress = (anim.animatedValue as Float).coerceIn(0f, 1f)
+                val alpha = if (progress < 0.3f) {
+                    peakAlpha
+                } else {
+                    (peakAlpha * (1f - (progress - 0.3f) / 0.7f)).toInt().coerceIn(0, peakAlpha)
+                }
                 span.color = Color.argb(alpha, red, green, blue)
                 textView.invalidate()
             }

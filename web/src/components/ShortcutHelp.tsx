@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useMatchRoute } from '@tanstack/react-router';
 import { Icon } from './Icon.js';
 import { Modal } from './Modal.js';
 
@@ -16,6 +17,56 @@ const SHORTCUTS: Array<{ keys: string; what: string }> = [
 
 export function ShortcutHelp() {
   const [open, setOpen] = useState(false);
+  const matchRoute = useMatchRoute();
+  const onLawPage = Boolean(matchRoute({ to: '/law/$lawId' }));
+  const [lawLeft, setLawLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!onLawPage) {
+      setLawLeft(null);
+      return;
+    }
+
+    let resizeObserver: ResizeObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
+
+    const update = () => {
+      const lawBody = document.querySelector<HTMLElement>('.law-body');
+      if (!lawBody) {
+        setLawLeft(null);
+        return;
+      }
+      // Align with the text column, not the article's outer box.
+      setLawLeft(lawBody.getBoundingClientRect().left + 16);
+    };
+
+    const attach = () => {
+      const lawBody = document.querySelector<HTMLElement>('.law-body');
+      if (!lawBody) return false;
+      update();
+      resizeObserver = new ResizeObserver(update);
+      resizeObserver.observe(lawBody);
+      return true;
+    };
+
+    update();
+    window.addEventListener('resize', update);
+    if (!attach()) {
+      mutationObserver = new MutationObserver(() => {
+        if (attach()) {
+          mutationObserver?.disconnect();
+          mutationObserver = null;
+        }
+      });
+      mutationObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
+    return () => {
+      window.removeEventListener('resize', update);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  }, [onLawPage]);
 
   // Trigger: `g` followed by `/` within 1 second (vim-style chord).
   useEffect(() => {
@@ -57,7 +108,10 @@ export function ShortcutHelp() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="icon-btn fixed bottom-4 left-4 z-40 rounded-full"
+        className={`icon-btn help-button fixed bottom-4 z-40 rounded-full ${
+          onLawPage ? '' : 'left-4'
+        } ${onLawPage && lawLeft == null ? 'invisible' : ''}`}
+        style={onLawPage && lawLeft != null ? { left: `${lawLeft}px` } : undefined}
         aria-label="キーボードショートカット (g / で開閉)"
         title="キーボードショートカット (g / で開閉)"
         data-testid="shortcut-help-button"

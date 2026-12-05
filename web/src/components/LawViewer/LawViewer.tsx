@@ -419,28 +419,26 @@ export function LawViewer({ body }: Props) {
         )}
       </section>
 
-      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
-        <button
-          type="button"
-          onClick={() => setJumpOpen(true)}
-          className="btn btn-primary rounded-full shadow-lg"
-          title="条文番号ジャンプ (= キー)"
-          aria-label="条文ジャンプ"
-          data-testid="anchor-jump-button"
-        >
-          <Icon name="keypad" size={18} />
-          <span className="hidden sm:inline">条文ジャンプ</span>
-        </button>
+      <div className="fixed bottom-4 right-4 z-40 flex flex-row items-center gap-2">
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="btn btn-secondary rounded-full shadow-lg"
+          className="grid h-12 w-12 place-items-center rounded-full border border-border bg-surface text-ink shadow-lg hover:bg-surface-muted"
           title="法令内をテキスト検索 (/ キー)"
           aria-label="法令内検索"
           data-testid="in-law-search-button"
         >
-          <Icon name="search" size={18} />
-          <span className="hidden sm:inline">検索</span>
+          <Icon name="search" size={20} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setJumpOpen(true)}
+          className="grid h-12 w-12 place-items-center rounded-full bg-accent text-white shadow-lg hover:bg-accent-strong"
+          title="条文番号ジャンプ (= キー)"
+          aria-label="条文ジャンプ"
+          data-testid="anchor-jump-button"
+        >
+          <Icon name="keypad" size={20} />
         </button>
       </div>
     </div>
@@ -487,7 +485,7 @@ function scrollToAnchor(container: HTMLElement | null, anchor: string): void {
         if (target.dataset.anchorFlash !== token) return;
         delete target.dataset.anchorFlash;
         target.classList.remove('anchor-flash');
-      }, 800);
+      }, 1500);
       target.scrollIntoView({ block: 'start', behavior: 'auto' });
       return;
     }

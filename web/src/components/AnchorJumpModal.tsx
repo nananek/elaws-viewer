@@ -25,7 +25,17 @@ const PREV: Record<FieldKey, FieldKey | null> = {
   item: 'paragraph',
 };
 const FIELDS: FieldKey[] = ['article', 'of', 'paragraph', 'item'];
-const DIGITS = ['7', '8', '9', '4', '5', '6', '1', '2', '3'];
+const DIGIT_BTNS: Array<{ d: string; cls: string }> = [
+  { d: '7', cls: 'col-start-1 row-start-2' },
+  { d: '8', cls: 'col-start-2 row-start-2' },
+  { d: '9', cls: 'col-start-3 row-start-2' },
+  { d: '4', cls: 'col-start-1 row-start-3' },
+  { d: '5', cls: 'col-start-2 row-start-3' },
+  { d: '6', cls: 'col-start-3 row-start-3' },
+  { d: '1', cls: 'col-start-1 row-start-4' },
+  { d: '2', cls: 'col-start-2 row-start-4' },
+  { d: '3', cls: 'col-start-3 row-start-4' },
+];
 
 interface Props {
   body: LawBody;
@@ -73,23 +83,38 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
     if (fieldEnabled(field)) setActive(field);
   }
 
-  /** Physical keyboard `+` / `.` shortcut. The visible UI uses field buttons. */
-  function advanceSmart() {
-    if (!vals[active]) return;
-    const n = parseInt(vals.article, 10);
-    if (!Number.isFinite(n)) return;
-    const ak = articleKey();
-    const p = parseInt(vals.paragraph, 10);
-    let next: FieldKey | null = null;
-    if (active === 'article') {
-      if (hasSubArticle(index, n)) next = 'of';
-      else if (ak && hasMultipleParagraphs(index, ak)) next = 'paragraph';
-    } else if (active === 'of') {
-      if (ak && hasMultipleParagraphs(index, ak)) next = 'paragraph';
-    } else if (active === 'paragraph') {
-      if (ak && Number.isFinite(p) && hasItemsForParagraph(index, ak, p)) next = 'item';
-    }
-    if (next) setActive(next);
+  const articleNumber = parseInt(vals.article, 10);
+  const currentArticleKey = articleKey();
+  const currentParagraph = parseInt(vals.paragraph, 10);
+
+  const plusEnabled =
+    Number.isFinite(articleNumber) && hasSubArticle(index, articleNumber);
+
+  const dotTarget =
+    !Number.isFinite(articleNumber) || !currentArticleKey
+      ? null
+      : active === 'article' || active === 'of'
+        ? active === 'of' && !vals.of
+          ? null
+          : hasParagraphs(index, currentArticleKey)
+            ? ('paragraph' as const)
+            : null
+        : active === 'paragraph'
+          ? Number.isFinite(currentParagraph) &&
+            hasItemsForParagraph(index, currentArticleKey, currentParagraph)
+            ? ('item' as const)
+            : null
+          : null;
+  const dotEnabled = dotTarget != null;
+  const dotLabel = dotTarget === 'paragraph' ? '項' : dotTarget === 'item' ? '号' : '—';
+
+  /** `.` = 条 → 項 → 号 の区切り。`+` = 条の枝番（の）。 */
+  function advanceDot() {
+    if (dotTarget) setActive(dotTarget);
+  }
+
+  function advancePlus() {
+    if (plusEnabled) setActive('of');
   }
 
   function appendDigit(d: string) {
@@ -140,9 +165,14 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
         backspace();
         return;
       }
-      if (e.key === '.' || e.key === '+') {
+      if (e.key === '.') {
         e.preventDefault();
-        advanceSmart();
+        advanceDot();
+        return;
+      }
+      if (e.key === '+') {
+        e.preventDefault();
+        advancePlus();
         return;
       }
       if (/^[0-9]$/.test(e.key)) {
@@ -205,47 +235,78 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
           })}
         </div>
 
-        <div className="grid grid-cols-3 gap-2 font-mono text-lg select-none" data-testid="keypad">
-          {DIGITS.map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => appendDigit(d)}
-              className="min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted"
-            >
-              {d}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => appendDigit('0')}
-            className="col-span-2 min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted"
-          >
-            0
-          </button>
+        <div className="grid grid-cols-4 grid-rows-5 gap-2 font-mono text-lg select-none" data-testid="keypad">
           <button
             type="button"
             onClick={backspace}
-            className="min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
+            className="col-start-3 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
             aria-label="一文字削除"
           >
             ⌫
           </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="col-start-4 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
+            aria-label="閉じる"
+          >
+            <Icon name="close" size={18} className="mx-auto" />
+          </button>
+
+          {DIGIT_BTNS.map(({ d, cls }) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => appendDigit(d)}
+              className={`min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted ${cls}`}
+            >
+              {d}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={advancePlus}
+            disabled={!plusEnabled}
+            className="col-start-4 row-span-2 row-start-2 flex min-h-12 flex-col items-center justify-center rounded-md border border-border bg-surface text-sm text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid="plus-btn"
+            title="条の枝番（の）を入力"
+          >
+            <span>+</span>
+            <span className="mt-0.5 text-xs text-muted">の</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => appendDigit('0')}
+            className="col-span-2 col-start-1 row-start-5 min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted"
+          >
+            0
+          </button>
+
+          <button
+            type="button"
+            onClick={advanceDot}
+            disabled={!dotEnabled}
+            className="col-start-3 row-start-5 flex min-h-12 flex-col items-center justify-center rounded-md border border-border bg-surface text-sm text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid="dot-btn"
+            title="次の欄（項・号）へ"
+          >
+            <span>.</span>
+            <span className="mt-0.5 text-xs text-muted">{dotLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={submit}
+            disabled={!moveEnabled}
+            className="col-start-4 row-span-2 row-start-4 flex min-h-12 items-center justify-center rounded-md bg-accent text-sm font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid="enter-btn"
+          >
+            移動
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={submit}
-          disabled={!moveEnabled}
-          className="btn btn-primary w-full"
-          data-testid="enter-btn"
-        >
-          移動
-        </button>
-
-        <p className="text-xs text-muted">
-          「条」「の」「項」「号」で入力する欄を選べます。
-        </p>
       </div>
     </Modal>
   );

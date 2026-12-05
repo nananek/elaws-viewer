@@ -39,12 +39,15 @@
 
 /* Jump confirmation: the target briefly tints, then fades back. */
 .anchor-flash {
-  animation: anchor-flash 800ms ease-out;
+  animation: anchor-flash 1500ms ease-out;
 }
 
 @keyframes anchor-flash {
   0% {
-    background-color: rgba(47, 93, 80, 0.18);
+    background-color: rgba(47, 93, 80, 0.26);
+  }
+  30% {
+    background-color: rgba(47, 93, 80, 0.22);
   }
   100% {
     background-color: transparent;
@@ -53,6 +56,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .anchor-flash {
-    animation-duration: 250ms;
+    animation-duration: 500ms;
   }
 }
