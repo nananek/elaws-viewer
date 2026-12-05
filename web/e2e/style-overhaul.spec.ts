@@ -109,7 +109,6 @@ test.describe('Phase 10 PR B — paper-like style overhaul (#3)', () => {
       await page.locator('body').press(k);
     }
     await page.locator('body').press('Enter');
-    await page.locator('body').press('Enter');
     await page.getByTestId('anchor-jump-modal').waitFor({ state: 'detached' });
 
     const { stickyBottom, targetTop } = await page.evaluate(() => {

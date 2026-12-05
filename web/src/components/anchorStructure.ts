@@ -54,6 +54,10 @@ export function hasSubArticle(idx: LawIndex, articleN: number): boolean {
   return (idx.subArticles.get(articleN)?.length ?? 0) > 0;
 }
 
+export function hasParagraphs(idx: LawIndex, articleKey: string): boolean {
+  return (idx.paragraphCount.get(articleKey) ?? 0) >= 1;
+}
+
 export function hasMultipleParagraphs(idx: LawIndex, articleKey: string): boolean {
   return (idx.paragraphCount.get(articleKey) ?? 0) >= 2;
 }

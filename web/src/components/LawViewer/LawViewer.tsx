@@ -477,6 +477,17 @@ function scrollToAnchor(container: HTMLElement | null, anchor: string): void {
   for (const a of anchorFallbackChain(anchor)) {
     const target = container.querySelector<HTMLElement>(`[data-anchor="${cssEscape(a)}"]`);
     if (target) {
+      // Restart the animation even when jumping to the same anchor twice.
+      const token = String(performance.now());
+      target.dataset.anchorFlash = token;
+      target.classList.remove('anchor-flash');
+      target.getBoundingClientRect();
+      target.classList.add('anchor-flash');
+      window.setTimeout(() => {
+        if (target.dataset.anchorFlash !== token) return;
+        delete target.dataset.anchorFlash;
+        target.classList.remove('anchor-flash');
+      }, 800);
       target.scrollIntoView({ block: 'start', behavior: 'auto' });
       return;
     }

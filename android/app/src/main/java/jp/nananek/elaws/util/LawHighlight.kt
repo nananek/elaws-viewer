@@ -251,8 +251,8 @@ private class ColoredUnderlineSpan(
  * 下の余白までハイライトされる。この span は Layout から文字の水平位置を求め、
  * 縦はフォントメトリクスに小さな余白だけ足した矩形を描く。
  */
-private class TightBackgroundSpan(
-    private val color: Int,
+internal class TightBackgroundSpan(
+    var color: Int,
     private val layoutProvider: () -> Layout?,
 ) : LineBackgroundSpan {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -152,12 +152,11 @@ test.describe('条文ジャンプ must not scroll the chrome off-screen', () => 
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
     await expect(page.getByTestId('law-tabs-button')).toBeInViewport();
 
-    // Drive the real numpad: 第99条 → Enter (confirm) → Enter (jump).
+    // Drive the real numpad: 第99条 → 移動.
     await page.getByTestId('anchor-jump-button').click();
     const pad = page.getByTestId('keypad');
     await pad.getByRole('button', { name: '9', exact: true }).click();
     await pad.getByRole('button', { name: '9', exact: true }).click();
-    await page.getByTestId('enter-btn').click();
     await page.getByTestId('enter-btn').click();
 
     // Inner scroller actually moved...
