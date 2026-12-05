@@ -37,6 +37,8 @@ fun SearchScreen(
     repository: ElawsRepository,
     onNavigate: (String) -> Unit,
     onOpenLaw: (lawId: String, anchor: String?) -> Unit,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenTabs: (() -> Unit)? = null,
 ) {
     val vm: SearchViewModel = viewModel(factory = SearchViewModel.factory(repository))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -45,6 +47,8 @@ fun SearchScreen(
         currentRoute = "search",
         title = "横断検索",
         onNavigate = onNavigate,
+        onOpenSearch = onOpenSearch,
+        onOpenTabs = onOpenTabs,
     ) { padding ->
         LazyColumn(
             modifier = Modifier

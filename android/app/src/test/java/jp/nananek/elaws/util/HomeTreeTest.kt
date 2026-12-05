@@ -53,6 +53,17 @@ class HomeTreeTest {
     }
 
     @Test
+    fun findNodeAndAncestorsFollowThePath() {
+        val folders = listOf(
+            Folder(uuid = "a", title = "民法", path = "/a/"),
+            Folder(uuid = "b", title = "親族", parentUuid = "a", path = "/a/b/"),
+        )
+        val tree = buildHomeTree(folders, emptyList())
+        assertEquals("a", findHomeNode(tree, "/a/")?.folder?.uuid)
+        assertEquals(listOf("/", "/a/", "/a/b/"), homeAncestors(tree, "/a/b/").map { it.path })
+    }
+
+    @Test
     fun flattenHonoursCollapsedFolders() {
         val folders = listOf(Folder(uuid = "a", title = "民法", path = "/a/"))
         val laws = listOf(law("1", "民法", "/a/"))

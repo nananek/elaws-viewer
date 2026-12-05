@@ -18,9 +18,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,11 +36,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import jp.nananek.elaws.data.ElawsRepository
+import jp.nananek.elaws.data.RecentLawStore
 import jp.nananek.elaws.data.Session
 import jp.nananek.elaws.ui.screens.AddLawScreen
 import jp.nananek.elaws.ui.screens.BookmarksScreen
 import jp.nananek.elaws.ui.screens.HomeScreen
+import jp.nananek.elaws.ui.screens.LawNameSearchDialog
 import jp.nananek.elaws.ui.screens.LawScreen
+import jp.nananek.elaws.ui.screens.RoppoTabSheet
 import jp.nananek.elaws.ui.screens.LoginScreen
 import jp.nananek.elaws.ui.screens.SearchScreen
 import jp.nananek.elaws.ui.screens.SettingsScreen
@@ -45,6 +53,7 @@ import jp.nananek.elaws.ui.theme.ElawsBg
 import jp.nananek.elaws.ui.theme.ElawsMuted
 import jp.nananek.elaws.ui.viewmodel.AppViewModel
 import jp.nananek.elaws.ui.viewmodel.AuthUiState
+import jp.nananek.elaws.ui.viewmodel.RoppoViewModel
 import jp.nananek.elaws.ui.viewmodel.TabsViewModel
 
 @Composable
@@ -100,8 +109,26 @@ private fun MainNavigation(
 ) {
     val navController = rememberNavController()
     val tabsViewModel: TabsViewModel = viewModel(factory = TabsViewModel.factory(repository))
+    val context = LocalContext.current
+    val roppoViewModel: RoppoViewModel = viewModel(
+        factory = RoppoViewModel.factory(repository, context),
+    )
+    val recentStore = remember { RecentLawStore(context) }
+    var recentLaw by remember { mutableStateOf(recentStore.load()) }
+    var showTabs by rememberSaveable { mutableStateOf(false) }
+    var showLawSearch by rememberSaveable { mutableStateOf(false) }
+    var searchSeed by rememberSaveable { mutableStateOf("") }
+    var searchAllScope by rememberSaveable { mutableStateOf(false) }
+    var currentLawId by rememberSaveable { mutableStateOf("") }
+
+    fun openLawSearch(seed: String = "", allScope: Boolean = false) {
+        searchSeed = seed
+        searchAllScope = allScope
+        showLawSearch = true
+    }
 
     fun navigateTopLevel(route: String) {
+        currentLawId = ""
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -110,6 +137,7 @@ private fun MainNavigation(
     }
 
     fun openLaw(lawId: String, anchor: String?) {
+        currentLawId = lawId
         val encodedId = Uri.encode(lawId)
         val suffix = if (anchor.isNullOrBlank()) "" else "?anchor=${Uri.encode(anchor)}"
         navController.navigate("law/$encodedId$suffix")
@@ -122,10 +150,18 @@ private fun MainNavigation(
     ) {
         composable("home") {
             HomeScreen(
-                repository = repository,
+                roppoViewModel = roppoViewModel,
+                recentLaw = recentLaw,
+                onOpenRecent = { recentLaw?.let { openLaw(it.lawId, null) } },
+                onClearRecent = {
+                    recentStore.clear()
+                    recentLaw = null
+                },
                 onNavigate = ::navigateTopLevel,
                 onAddLaw = { navController.navigate("add") },
                 onOpenLaw = ::openLaw,
+                onOpenTabs = { showTabs = true },
+                onOpenSearch = { openLawSearch() },
             )
         }
         composable("search") {
@@ -133,6 +169,8 @@ private fun MainNavigation(
                 repository = repository,
                 onNavigate = ::navigateTopLevel,
                 onOpenLaw = ::openLaw,
+                onOpenSearch = { openLawSearch() },
+                onOpenTabs = { showTabs = true },
             )
         }
         composable("bookmarks") {
@@ -140,12 +178,16 @@ private fun MainNavigation(
                 repository = repository,
                 onNavigate = ::navigateTopLevel,
                 onOpenLaw = ::openLaw,
+                onOpenSearch = { openLawSearch() },
+                onOpenTabs = { showTabs = true },
             )
         }
         composable("tags") {
             TagsScreen(
                 repository = repository,
                 onNavigate = ::navigateTopLevel,
+                onOpenSearch = { openLawSearch() },
+                onOpenTabs = { showTabs = true },
             )
         }
         composable("settings") {
@@ -153,6 +195,8 @@ private fun MainNavigation(
                 repository = repository,
                 session = session,
                 onNavigate = ::navigateTopLevel,
+                onOpenSearch = { openLawSearch() },
+                onOpenTabs = { showTabs = true },
                 onLogout = onLogout,
             )
         }
@@ -185,8 +229,47 @@ private fun MainNavigation(
                 initialAnchor = anchor,
                 tabsViewModel = tabsViewModel,
                 onOpenLaw = { target -> openLaw(target, null) },
-                onBack = { navController.popBackStack() },
+                onOpenTabs = { showTabs = true },
+                onLawOpened = { id, title ->
+                    recentStore.save(id, title)
+                    recentLaw = RecentLawStore.RecentLaw(id, title)
+                },
+                onBack = {
+                    currentLawId = ""
+                    navController.popBackStack()
+                },
             )
         }
+    }
+
+    if (showTabs) {
+        RoppoTabSheet(
+            roppoViewModel = roppoViewModel,
+            tabsViewModel = tabsViewModel,
+            currentLawId = currentLawId.ifBlank { null },
+            onOpenLaw = { target ->
+                showTabs = false
+                openLaw(target, null)
+            },
+            onSearchAll = { q ->
+                showTabs = false
+                openLawSearch(q, allScope = true)
+            },
+            onDismiss = { showTabs = false },
+        )
+    }
+    if (showLawSearch) {
+        LawNameSearchDialog(
+            repository = repository,
+            roppoViewModel = roppoViewModel,
+            tabsViewModel = tabsViewModel,
+            initialQuery = searchSeed,
+            initialScopeAll = searchAllScope,
+            onDismiss = { showLawSearch = false },
+            onOpenLaw = { target ->
+                showLawSearch = false
+                openLaw(target, null)
+            },
+        )
     }
 }

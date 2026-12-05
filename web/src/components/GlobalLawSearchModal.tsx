@@ -10,6 +10,10 @@ import { Modal } from './Modal.js';
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Prefill the input when opening from the tab sheet search. */
+  initialQuery?: string;
+  /** Start in e-Gov-all scope when escalated from the tab sheet. */
+  initialScope?: 'set' | 'all';
   /** Optional override for "remote hit clicked" — used by AddLawModal. */
   onRemoteHit?: (lawId: string, lawTitle: string) => void;
 }
@@ -29,7 +33,7 @@ interface Hit {
   groupTitle?: string;
 }
 
-export function GlobalLawSearchModal({ open, onClose, onRemoteHit }: Props) {
+export function GlobalLawSearchModal({ open, onClose, initialQuery, initialScope = 'set', onRemoteHit }: Props) {
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
   const [scope, setScope] = useState<Scope>('set');
@@ -47,9 +51,13 @@ export function GlobalLawSearchModal({ open, onClose, onRemoteHit }: Props) {
       setActive(0);
       return;
     }
+    setQ(initialQuery ?? '');
+    setDebouncedQ(initialQuery ?? '');
+    setScope(initialScope);
+    setActive(0);
     const t = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(t);
-  }, [open]);
+  }, [open, initialQuery, initialScope]);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQ(q.trim()), 300);

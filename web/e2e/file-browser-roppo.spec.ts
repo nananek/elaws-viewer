@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  buildLawBody, createMockState, installApiMocks,
+  LAW_ID, buildLawBody, createMockState, installApiMocks,
 } from './fixtures.js';
 
 const PHONE = { width: 390, height: 844 };
@@ -207,6 +207,51 @@ test.describe('File browser — 六法セット', () => {
     const tabs = page.getByTestId('roppo-set-modal');
     await expect(tabs.locator('[data-tab-law-id="REMOTE1"]')).toBeVisible();
     await expect(tabs.locator('[data-tab-law-id="REMOTE1"]')).toContainText('リモート法');
+  });
+
+  test('last opened law is offered as 前回の続き and can be cleared', async ({ page }) => {
+    await page.goto(`/law/${LAW_ID}`);
+    await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
+
+    await page.goto('/');
+    await expect(page.getByText('前回の続き')).toBeVisible();
+    await expect(page.getByText('テスト法')).toBeVisible();
+
+    await page.getByRole('link', { name: 'テスト法' }).click();
+    await expect(page).toHaveURL(new RegExp(`/law/${LAW_ID}$`));
+
+    await page.goto('/');
+    await page.getByRole('button', { name: '前回の続きを消去' }).click();
+    await expect(page.getByText('前回の続き')).toHaveCount(0);
+  });
+
+  test('tab sheet can search law names and escalate to e-Gov search', async ({ page }) => {
+    await page.route('**/api/laws/search**', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({ total_count: 0, count: 0, next_offset: 0, laws: [] }),
+      }),
+    );
+    await page.goto('/');
+    await page.getByTestId('law-tabs-button').click();
+    const modal = page.getByTestId('roppo-set-modal');
+    await expect(modal).toBeVisible();
+
+    await modal.getByTestId('roppo-tab-set-shihou').click();
+    await modal.getByTestId('roppo-set-search').fill('日本国憲法');
+    await expect(modal).toContainText('セット内の法令');
+    await expect(modal).toContainText('日本国憲法');
+
+    await modal.getByTestId('roppo-search-all').click();
+    await expect(modal).toBeHidden();
+    const search = page.getByTestId('global-search-modal');
+    await expect(search).toBeVisible();
+    await expect(search.getByTestId('global-search-input')).toHaveValue('日本国憲法');
+    await expect(search.getByTestId('global-search-input')).toHaveAttribute(
+      'placeholder',
+      /e-Gov から検索/,
+    );
   });
 
   test('mobile sidebar drawer opens, selects a set, and closes', async ({ page }) => {

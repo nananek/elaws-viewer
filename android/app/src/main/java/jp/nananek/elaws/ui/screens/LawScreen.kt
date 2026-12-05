@@ -22,10 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -98,7 +98,6 @@ import jp.nananek.elaws.ui.theme.RevisionStyles
 import jp.nananek.elaws.ui.theme.VisualStyles
 import jp.nananek.elaws.ui.theme.styleFor
 import jp.nananek.elaws.ui.theme.tagColor
-import jp.nananek.elaws.data.UserTab
 import jp.nananek.elaws.ui.viewmodel.LawViewModel
 import jp.nananek.elaws.ui.viewmodel.TabsViewModel
 import jp.nananek.elaws.util.LawSearchResult
@@ -117,11 +116,12 @@ fun LawScreen(
     initialAnchor: String?,
     tabsViewModel: TabsViewModel,
     onOpenLaw: (String) -> Unit,
+    onOpenTabs: () -> Unit,
+    onLawOpened: (lawId: String, title: String) -> Unit,
     onBack: () -> Unit,
 ) {
     val vm: LawViewModel = viewModel(factory = LawViewModel.factory(repository, lawId))
     val state by vm.state.collectAsStateWithLifecycle()
-    val tabsState by tabsViewModel.state.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -161,7 +161,10 @@ fun LawScreen(
 
     LaunchedEffect(state.body?.lawTitle) {
         val title = state.body?.lawTitle
-        if (!title.isNullOrBlank()) tabsViewModel.open(lawId, title)
+        if (!title.isNullOrBlank()) {
+            tabsViewModel.open(lawId, title)
+            onLawOpened(lawId, title)
+        }
     }
 
     Scaffold(
@@ -171,6 +174,9 @@ fun LawScreen(
                 title = state.body?.lawTitle ?: "法令",
                 onBack = onBack,
                 actions = {
+                    IconButton(onClick = onOpenTabs) {
+                        Icon(Icons.AutoMirrored.Outlined.List, contentDescription = "タブ")
+                    }
                     IconButton(onClick = { showSearch = true }) {
                         Icon(Icons.Outlined.Search, contentDescription = "法令内検索")
                     }
@@ -263,18 +269,6 @@ fun LawScreen(
                         .padding(padding)
                         .windowInsetsPadding(WindowInsets.navigationBars),
                 ) {
-                    val tabs = tabsState.tabs
-                    if (tabs.size >= 2) {
-                        LawTabsBar(
-                            tabs = tabs,
-                            currentLawId = lawId,
-                            onSelect = { target -> if (target != lawId) onOpenLaw(target) },
-                            onClose = { target ->
-                                tabsViewModel.close(target)
-                                if (target == lawId) onBack()
-                            },
-                        )
-                    }
                     LawHeader(
                         lawNum = body.lawNum,
                         enforcementDate = body.enforcementDate,
@@ -788,54 +782,4 @@ private fun NumberField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier,
     )
-}
-
-@Composable
-private fun LawTabsBar(
-    tabs: List<UserTab>,
-    currentLawId: String,
-    onSelect: (String) -> Unit,
-    onClose: (String) -> Unit,
-) {
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(tabs, key = { it.lawId }) { tab ->
-            val active = tab.lawId == currentLawId
-            Surface(
-                color = if (active) ElawsAccentSoft else ElawsSurface,
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.dp, if (active) ElawsAccent else ElawsSurfaceMuted),
-                modifier = Modifier.clickable { onSelect(tab.lawId) },
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
-                ) {
-                    Text(
-                        tab.title,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (active) ElawsAccent else ElawsInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 160.dp),
-                    )
-                    IconButton(
-                        onClick = { onClose(tab.lawId) },
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = "タブを閉じる",
-                            tint = ElawsMuted,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
 }

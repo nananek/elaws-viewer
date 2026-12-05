@@ -52,6 +52,8 @@ import jp.nananek.elaws.ui.viewmodel.TagsViewModel
 fun TagsScreen(
     repository: ElawsRepository,
     onNavigate: (String) -> Unit,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenTabs: (() -> Unit)? = null,
 ) {
     val vm: TagsViewModel = viewModel(factory = TagsViewModel.factory(repository))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -70,6 +72,8 @@ fun TagsScreen(
         currentRoute = "tags",
         title = "タグ",
         onNavigate = onNavigate,
+        onOpenSearch = onOpenSearch,
+        onOpenTabs = onOpenTabs,
         actions = {
             IconButton(onClick = vm::refresh) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "更新")

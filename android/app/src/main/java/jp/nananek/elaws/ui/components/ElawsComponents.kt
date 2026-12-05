@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.MenuBook
@@ -69,6 +71,7 @@ import jp.nananek.elaws.ui.theme.HighlightStyle
 fun ElawsTopAppBar(
     title: String,
     onBack: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
@@ -87,6 +90,10 @@ fun ElawsTopAppBar(
                         Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "戻る",
                     )
+                }
+            } else if (onMenu != null) {
+                IconButton(onClick = onMenu) {
+                    Icon(Icons.Outlined.Menu, contentDescription = "メニュー")
                 }
             }
         },
@@ -326,7 +333,7 @@ fun ElawsBottomBar(
         tonalElevation = 0.dp,
     ) {
         BottomItem("home", "法令", Icons.Outlined.MenuBook, currentRoute, onNavigate)
-        BottomItem("search", "検索", Icons.Outlined.Search, currentRoute, onNavigate)
+        BottomItem("search", "横断検索", Icons.Outlined.Search, currentRoute, onNavigate)
         BottomItem("bookmarks", "ブックマーク", Icons.Outlined.BookmarkBorder, currentRoute, onNavigate)
         BottomItem("tags", "タグ", Icons.Outlined.Label, currentRoute, onNavigate)
         BottomItem("settings", "設定", Icons.Outlined.Settings, currentRoute, onNavigate)

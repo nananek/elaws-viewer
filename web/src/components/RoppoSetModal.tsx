@@ -9,9 +9,10 @@ import { Modal } from './Modal.js';
 interface Props {
   open: boolean;
   onClose: () => void;
+  onSearchAll: (q: string) => void;
 }
 
-export function RoppoSetModal({ open, onClose }: Props) {
+export function RoppoSetModal({ open, onClose, onSearchAll }: Props) {
   const lib = useRoppoLibrary();
   const opener = useLawOpener();
   const tabs = useTabs((s) => s.tabs);
@@ -27,6 +28,7 @@ export function RoppoSetModal({ open, onClose }: Props) {
 
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [opening, setOpening] = useState<string | null>(null);
+  const [q, setQ] = useState('');
   const rowRef = useRef<HTMLDivElement | null>(null);
 
   const set = lib.selectedSet;
@@ -43,6 +45,34 @@ export function RoppoSetModal({ open, onClose }: Props) {
     const title = law?.lawTitle ?? tab.title;
     return !setLawTitles.has(normalizeLawTitle(title));
   });
+  const needle = q.trim();
+  const visibleTabs = needle
+    ? temporaryTabs.filter((tab) =>
+        tab.title.includes(needle) ||
+        (lib.laws.find((l) => l.filename === tab.lawId)?.lawTitle.includes(needle) ?? false),
+      )
+    : temporaryTabs;
+
+  const searchHits = useMemo(() => {
+    if (!needle || !set) return [];
+    const norm = normalizeLawTitle(needle).toLowerCase();
+    const seen = new Set<string>();
+    const out: Array<{ item: (typeof set.groups)[number]['items'][number]; groupTitle: string }> = [];
+    for (const group of set.groups) {
+      for (const item of group.items) {
+        const normalized = normalizeLawTitle(item.lawTitle);
+        if (!normalized.toLowerCase().includes(norm) && !item.lawTitle.includes(needle)) continue;
+        if (seen.has(normalized)) continue;
+        seen.add(normalized);
+        out.push({ item, groupTitle: group.title });
+      }
+    }
+    return out;
+  }, [needle, set]);
+
+  useEffect(() => {
+    if (!open) setQ('');
+  }, [open]);
 
   // Open the group that contains the current law whenever the modal opens.
   useEffect(() => {
@@ -129,13 +159,23 @@ export function RoppoSetModal({ open, onClose }: Props) {
             </button>
           ))}
         </div>
+        <label htmlFor="roppo-set-search" className="sr-only">法令名</label>
+        <input
+          id="roppo-set-search"
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="法令名で検索"
+          className="input mt-2 h-10"
+          data-testid="roppo-set-search"
+        />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {temporaryTabs.length > 0 && (
+        {visibleTabs.length > 0 && (
           <section className="mb-2">
             <h3 className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted">一時タブ</h3>
-            {temporaryTabs.map((tab) => {
+            {visibleTabs.map((tab) => {
               const active = tab.lawId === currentLawId;
               return (
                 <div
@@ -174,6 +214,47 @@ export function RoppoSetModal({ open, onClose }: Props) {
           </section>
         )}
 
+        {needle ? (
+          <section>
+            <h3 className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted">
+              セット内の法令
+            </h3>
+            {searchHits.map(({ item, groupTitle }) => {
+              const downloaded = findDownloadedLaw(lib.laws, item.lawTitle);
+              return (
+                <div
+                  key={item.uuid}
+                  className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-surface-muted"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void openItem(item.lawTitle, item.lawId)}
+                    disabled={opening === item.lawTitle}
+                    className="min-w-0 flex-1 text-left text-sm text-ink disabled:opacity-50"
+                  >
+                    <span className="block truncate">{item.lawTitle}</span>
+                    <span className="text-xs text-muted">{groupTitle}</span>
+                  </button>
+                  <span className={`text-[0.7rem] ${downloaded ? 'text-muted' : 'text-danger'}`}>
+                    {downloaded ? '取得済み' : '未取得'}
+                  </span>
+                </div>
+              );
+            })}
+            {searchHits.length === 0 && (
+              <p className="px-2 py-4 text-sm text-muted">セット内に一致する法令がありません。</p>
+            )}
+            <button
+              type="button"
+              onClick={() => onSearchAll(needle)}
+              className="mt-2 flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-accent hover:bg-surface-muted"
+              data-testid="roppo-search-all"
+            >
+              <Icon name="search" size={15} />
+              e-Gov 全体で「{needle}」を検索
+            </button>
+          </section>
+        ) : (
         <section>
           {set.groups.map((group) => {
             const expanded = expandedGroups.has(group.uuid);
@@ -232,6 +313,7 @@ export function RoppoSetModal({ open, onClose }: Props) {
             );
           })}
         </section>
+        )}
       </div>
     </Modal>
   );
