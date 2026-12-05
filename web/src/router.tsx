@@ -34,6 +34,8 @@ const rootRoute = createRootRoute({
     useRoppoBootstrap();
     const [searchOpen, setSearchOpen] = useState(false);
     const [tabsOpen, setTabsOpen] = useState(false);
+    const [searchSeed, setSearchSeed] = useState('');
+    const [searchAllScope, setSearchAllScope] = useState(false);
     const [addOpen, setAddOpen] = useState<{ initialQuery: string } | null>(null);
 
     // `?` opens the global law-name search modal when no input is focused.
@@ -47,6 +49,8 @@ const rootRoute = createRootRoute({
           (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
         if (e.key === '?' && !inField && !document.querySelector('dialog[open]')) {
           e.preventDefault();
+          setSearchSeed('');
+          setSearchAllScope(false);
           setSearchOpen(true);
         }
       }
@@ -88,7 +92,7 @@ const rootRoute = createRootRoute({
 
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
+              onClick={() => { setSearchSeed(''); setSearchAllScope(false); setSearchOpen(true); }}
               className="btn btn-secondary btn-sm shrink-0"
               title="法令名検索 ( ? )"
               aria-label="法令名検索"
@@ -115,10 +119,21 @@ const rootRoute = createRootRoute({
         </main>
 
         <ShortcutHelp />
-        <RoppoSetModal open={tabsOpen} onClose={() => setTabsOpen(false)} />
+        <RoppoSetModal
+          open={tabsOpen}
+          onClose={() => setTabsOpen(false)}
+          onSearchAll={(q) => {
+            setTabsOpen(false);
+            setSearchSeed(q);
+            setSearchAllScope(true);
+            setSearchOpen(true);
+          }}
+        />
         <GlobalLawSearchModal
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
+          initialQuery={searchSeed}
+          initialScope={searchAllScope ? 'all' : 'set'}
           onRemoteHit={(_lawId, title) => setAddOpen({ initialQuery: title })}
         />
         <AddLawModal

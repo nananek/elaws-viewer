@@ -104,3 +104,22 @@ fun flattenHomeTree(
     visit(node)
     return out
 }
+
+/** 指定 path のノードを探す。見つからなければ null。 */
+fun findHomeNode(root: HomeFolderNode, path: String): HomeFolderNode? {
+    if (root.path == path) return root
+    for (child in root.children) {
+        findHomeNode(child, path)?.let { return it }
+    }
+    return null
+}
+
+/** ルートから指定 path までの祖先を並べる。パンくず用。 */
+fun homeAncestors(root: HomeFolderNode, path: String): List<HomeFolderNode> {
+    if (root.path == path) return listOf(root)
+    for (child in root.children) {
+        val found = homeAncestors(child, path)
+        if (found.isNotEmpty()) return listOf(root) + found
+    }
+    return emptyList()
+}

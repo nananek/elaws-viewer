@@ -42,6 +42,8 @@ fun BookmarksScreen(
     repository: ElawsRepository,
     onNavigate: (String) -> Unit,
     onOpenLaw: (lawId: String, anchor: String?) -> Unit,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenTabs: (() -> Unit)? = null,
 ) {
     val vm: BookmarksViewModel = viewModel(factory = BookmarksViewModel.factory(repository))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -50,6 +52,8 @@ fun BookmarksScreen(
         currentRoute = "bookmarks",
         title = "ブックマーク",
         onNavigate = onNavigate,
+        onOpenSearch = onOpenSearch,
+        onOpenTabs = onOpenTabs,
         actions = {
             IconButton(onClick = vm::refresh) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "更新")

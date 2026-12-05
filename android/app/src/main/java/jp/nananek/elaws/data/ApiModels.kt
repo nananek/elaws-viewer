@@ -218,6 +218,82 @@ data class PutTabsRequest(
 )
 
 @Serializable
+data class RoppoItem(
+    val uuid: String = "",
+    val lawTitle: String,
+    val lawId: String? = null,
+    val order: Int = 0,
+)
+
+@Serializable
+data class RoppoGroup(
+    val uuid: String = "",
+    val title: String,
+    val order: Int = 0,
+    val items: List<RoppoItem> = emptyList(),
+)
+
+@Serializable
+data class RoppoSet(
+    val uuid: String,
+    val slug: String = "",
+    val name: String,
+    val builtin: Boolean = false,
+    val readOnly: Boolean = false,
+    val order: Int = 0,
+    val groups: List<RoppoGroup> = emptyList(),
+    val createdAt: String = "",
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class RoppoSetsResponse(
+    val count: Int = 0,
+    val sets: List<RoppoSet> = emptyList(),
+)
+
+@Serializable
+data class RoppoSetResponse(
+    val set: RoppoSet,
+)
+
+@Serializable
+data class RoppoItemInput(
+    val lawTitle: String,
+    val lawId: String? = null,
+)
+
+@Serializable
+data class RoppoGroupInput(
+    val title: String,
+    val items: List<RoppoItemInput> = emptyList(),
+)
+
+@Serializable
+data class RoppoSetInput(
+    val name: String,
+    val groups: List<RoppoGroupInput> = emptyList(),
+)
+
+@Serializable
+data class BuiltinRoppoSetInput(
+    val slug: String,
+    val name: String,
+    val order: Int = 0,
+    val groups: List<RoppoGroupInput> = emptyList(),
+)
+
+@Serializable
+data class EnsureRoppoSetsRequest(
+    val sets: List<BuiltinRoppoSetInput>,
+)
+
+@Serializable
+data class CreateRoppoSetRequest(
+    val name: String,
+)
+
+@Serializable
 data class SearchHit(
     val lawId: String,
     val lawTitle: String,
@@ -292,6 +368,7 @@ data class DownloadResponse(
     val lawTitle: String,
     val nodes: Int = 0,
     val uuid: String = "",
+    val temporary: Boolean = false,
 )
 
 @Serializable

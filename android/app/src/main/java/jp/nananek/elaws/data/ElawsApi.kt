@@ -36,6 +36,7 @@ interface ElawsApi {
     suspend fun downloadLaw(
         @Path("lawId") lawId: String,
         @Query("revisionId") revisionId: String? = null,
+        @Query("temporary") temporary: Int? = null,
     ): DownloadResponse
 
     @GET("laws/{lawId}/body")
@@ -109,6 +110,24 @@ interface ElawsApi {
 
     @PUT("tabs")
     suspend fun putTabs(@Body body: PutTabsRequest): OkResponse
+
+    @GET("roppo-sets")
+    suspend fun roppoSets(): RoppoSetsResponse
+
+    @POST("roppo-sets/ensure")
+    suspend fun ensureRoppoSets(@Body body: EnsureRoppoSetsRequest): RoppoSetsResponse
+
+    @POST("roppo-sets")
+    suspend fun createRoppoSet(@Body body: CreateRoppoSetRequest): RoppoSetResponse
+
+    @PUT("roppo-sets/{uuid}")
+    suspend fun replaceRoppoSet(
+        @Path("uuid") uuid: String,
+        @Body body: RoppoSetInput,
+    ): RoppoSetResponse
+
+    @DELETE("roppo-sets/{uuid}")
+    suspend fun deleteRoppoSet(@Path("uuid") uuid: String): OkResponse
 
     @GET("search/global")
     suspend fun searchGlobal(

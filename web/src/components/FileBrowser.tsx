@@ -13,6 +13,7 @@ import {
 import { deleteLaw, downloadLaw } from '../api/laws.js';
 import { createRoppoSet } from '../api/roppoSets.js';
 import { RoppoSetEditor } from './RoppoSetEditor.js';
+import { clearRecentLaw, useRecentLaw } from '../state/recent.js';
 import { findDownloadedLaw, normalizeRoppoSet, resolveLawId, useLawOpener, useRoppoLibrary } from '../state/roppo.js';
 import { AddLawModal } from './AddLawModal.js';
 import { Icon } from './Icon.js';
@@ -71,6 +72,7 @@ export function FileBrowser() {
   const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
   const [editingSet, setEditingSet] = useState<RoppoSet | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const recent = useRecentLaw();
 
   const createFolderMut = useMutation({
     mutationFn: (input: { title: string; parentUuid: string | null }) => createFolderApi(input),
@@ -373,6 +375,29 @@ export function FileBrowser() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {browse.kind === 'library' && recent && (
+            <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2">
+              <Icon name="history" size={18} className="shrink-0 text-accent" />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs text-muted">前回の続き</div>
+                <Link
+                  to="/law/$lawId"
+                  params={{ lawId: recent.lawId }}
+                  className="block truncate font-semibold text-ink hover:underline"
+                >
+                  {recent.title}
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={clearRecentLaw}
+                className="icon-btn h-9 w-9"
+                aria-label="前回の続きを消去"
+              >
+                <Icon name="close" size={15} />
+              </button>
+            </div>
+          )}
           {newFolderOpen && (
             <form onSubmit={addFolder} className="mb-3 flex max-w-md items-center gap-2">
               <input autoFocus value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="フォルダ名" className="input h-10 flex-1" />

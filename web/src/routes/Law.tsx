@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchLawBody, downloadLaw } from '../api/laws.js';
 import { LawViewer } from '../components/LawViewer/LawViewer.js';
 import { useTabs } from '../state/tabs.js';
+import { saveRecentLaw } from '../state/recent.js';
 
 export function LawPage() {
   const { lawId } = useParams({ from: '/law/$lawId' });
@@ -44,6 +45,7 @@ export function LawPage() {
   useEffect(() => {
     if (!query.data || !tabsHydrated) return;
     useTabs.getState().open({ lawId, title: query.data.lawTitle });
+    saveRecentLaw(query.data.lawId, query.data.lawTitle);
   }, [lawId, query.data, tabsHydrated]);
 
   if (query.isLoading) return <div className="p-6 text-base text-muted">読み込み中…</div>;

@@ -51,6 +51,8 @@ fun SettingsScreen(
     repository: ElawsRepository,
     session: Session,
     onNavigate: (String) -> Unit,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenTabs: (() -> Unit)? = null,
     onLogout: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -109,6 +111,8 @@ fun SettingsScreen(
         currentRoute = "settings",
         title = "設定",
         onNavigate = onNavigate,
+        onOpenSearch = onOpenSearch,
+        onOpenTabs = onOpenTabs,
     ) { padding ->
         Column(
             modifier = Modifier

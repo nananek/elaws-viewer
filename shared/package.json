@@ -17,7 +17,8 @@
     "dev": "echo no-op",
     "build": "echo no-op",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "export:roppo": "node --experimental-strip-types scripts/export-roppo-json.mjs"
   },
   "dependencies": {
     "zod": "^3.24.1"

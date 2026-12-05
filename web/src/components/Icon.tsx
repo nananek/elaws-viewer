@@ -26,7 +26,8 @@ interface IconProps {
     | 'grid'
     | 'edit'
     | 'trash'
-    | 'menu';
+    | 'menu'
+    | 'history';
   size?: number;
   className?: string;
 }
@@ -57,6 +58,7 @@ const paths: Record<IconProps['name'], ReactNode> = {
   edit: <><path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></>,
   trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" /></>,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  history: <><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3 2" /></>,
 };
 
 export function Icon({ name, size = 18, className }: IconProps) {

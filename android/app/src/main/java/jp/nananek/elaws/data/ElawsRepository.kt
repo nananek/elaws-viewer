@@ -128,8 +128,12 @@ class ElawsRepository(
         it.lawRevisions(key).laws
     }
 
-    suspend fun downloadLaw(lawId: String, revisionId: String? = null): DownloadResponse = call {
-        it.downloadLaw(lawId, revisionId)
+    suspend fun downloadLaw(
+        lawId: String,
+        revisionId: String? = null,
+        temporary: Boolean = false,
+    ): DownloadResponse = call {
+        it.downloadLaw(lawId, revisionId, if (temporary) 1 else null)
     }
 
     suspend fun selections(lawId: String): List<SelectionObject> = call {
@@ -194,6 +198,24 @@ class ElawsRepository(
 
     suspend fun putTabs(tabs: List<UserTab>) {
         call { it.putTabs(PutTabsRequest(tabs)) }
+    }
+
+    suspend fun roppoSets(): List<RoppoSet> = call { it.roppoSets().sets }
+
+    suspend fun ensureRoppoSets(sets: List<BuiltinRoppoSetInput>): List<RoppoSet> = call {
+        it.ensureRoppoSets(EnsureRoppoSetsRequest(sets)).sets
+    }
+
+    suspend fun createRoppoSet(name: String): RoppoSet = call {
+        it.createRoppoSet(CreateRoppoSetRequest(name)).set
+    }
+
+    suspend fun replaceRoppoSet(uuid: String, input: RoppoSetInput): RoppoSet = call {
+        it.replaceRoppoSet(uuid, input).set
+    }
+
+    suspend fun deleteRoppoSet(uuid: String) {
+        call { it.deleteRoppoSet(uuid) }
     }
 
     suspend fun searchGlobal(query: String): List<SearchHit> = call {
