@@ -49,7 +49,17 @@ class LawBodyView(context: Context) : FrameLayout(context) {
 
     private fun configure() {
         textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        textView.setLineSpacing(0f, 1.85f)
+        // CSS の line-height: 1.85 は「文字サイズの1.85倍」の行高。
+        // Android の第2引数はフォント既定行高への倍率なので、そのまま 1.85 を
+        // 渡すと約2.2倍になり行間が広がりすぎる。差分を追加して 1.85em に揃える。
+        val metrics = textView.paint.fontMetrics
+        val defaultLineHeight = metrics.descent - metrics.ascent + metrics.leading
+        val targetLineHeight = textView.textSize * 1.85f
+        textView.setLineSpacing(
+            (targetLineHeight - defaultLineHeight).coerceAtLeast(0f),
+            1f,
+        )
+        textView.includeFontPadding = false
         textView.setTextColor(ElawsInk.toArgb())
         textView.setBackgroundColor(ElawsBg.toArgb())
         textView.typeface = Typeface.SERIF
@@ -107,7 +117,7 @@ class LawBodyView(context: Context) : FrameLayout(context) {
         }
         if (key == renderKey) return
         val built = buildLawText(body, density)
-        applyHighlightSpans(built, selections, revealHidden)
+        applyHighlightSpans(built, selections, revealHidden) { textView.layout }
         build = built
         textView.text = built.text
         textView.setTextIsSelectable(true)

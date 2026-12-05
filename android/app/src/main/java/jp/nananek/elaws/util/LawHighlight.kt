@@ -1,11 +1,16 @@
 package jp.nananek.elaws.util
 
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.text.Layout
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
+import android.text.style.LineBackgroundSpan
 import androidx.compose.ui.graphics.toArgb
 import jp.nananek.elaws.data.SelectionObject
 import jp.nananek.elaws.ui.theme.HighlightKind
@@ -57,6 +62,7 @@ fun applyHighlightSpans(
     build: LawTextBuild,
     selections: List<SelectionObject>,
     revealHidden: Boolean,
+    layoutProvider: (() -> Layout?)? = null,
 ) {
     val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
     for (selection in selections) {
@@ -64,29 +70,29 @@ fun applyHighlightSpans(
         val range = locateSelectionRange(build.index, selection) ?: continue
         when (style.kind) {
             HighlightKind.Marker -> {
-                if (selection.style == 104 && !revealHidden) {
+                val color = when {
+                    selection.style == 104 && !revealHidden -> style.color.toArgb()
+                    selection.style == 104 -> style.color.copy(alpha = 0.5f).toArgb()
+                    else -> style.color.toArgb()
+                }
+                if (layoutProvider != null) {
                     build.text.setSpan(
-                        BackgroundColorSpan(style.color.toArgb()),
-                        range.start,
-                        range.end,
-                        flags,
-                    )
-                    build.text.setSpan(
-                        ForegroundColorSpan(Color.TRANSPARENT),
-                        range.start,
-                        range.end,
-                        flags,
-                    )
-                } else if (selection.style == 104) {
-                    build.text.setSpan(
-                        BackgroundColorSpan(style.color.copy(alpha = 0.5f).toArgb()),
+                        TightBackgroundSpan(color, layoutProvider),
                         range.start,
                         range.end,
                         flags,
                     )
                 } else {
                     build.text.setSpan(
-                        BackgroundColorSpan(style.color.toArgb()),
+                        BackgroundColorSpan(color),
+                        range.start,
+                        range.end,
+                        flags,
+                    )
+                }
+                if (selection.style == 104 && !revealHidden) {
+                    build.text.setSpan(
+                        ForegroundColorSpan(Color.TRANSPARENT),
                         range.start,
                         range.end,
                         flags,
@@ -235,5 +241,76 @@ private class ColoredUnderlineSpan(
         tp.isUnderlineText = true
         tp.underlineColor = color
         tp.underlineThickness = maxOf(1f, tp.textSize * 0.08f)
+    }
+}
+
+/**
+ * 行の送り幅ではなく、文字の ascent/descent に合わせて背景を描く。
+ *
+ * `BackgroundColorSpan` は行の高さ（行間を含む）全体を塗るため、行間を広げると
+ * 下の余白までハイライトされる。この span は Layout から文字の水平位置を求め、
+ * 縦はフォントメトリクスに小さな余白だけ足した矩形を描く。
+ */
+private class TightBackgroundSpan(
+    private val color: Int,
+    private val layoutProvider: () -> Layout?,
+) : LineBackgroundSpan {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val rect = RectF()
+
+    override fun drawBackground(
+        canvas: Canvas,
+        textPaint: Paint,
+        left: Int,
+        right: Int,
+        top: Int,
+        baseline: Int,
+        bottom: Int,
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        lineNumber: Int,
+    ) {
+        val spanned = text as? Spanned ?: return
+        val spanStart = spanned.getSpanStart(this)
+        val spanEnd = spanned.getSpanEnd(this)
+        if (spanStart < 0 || spanEnd <= spanStart) return
+        val layout = layoutProvider() ?: return
+
+        val lineStart = layout.getLineStart(lineNumber)
+        val lineEnd = layout.getLineEnd(lineNumber)
+        val from = maxOf(spanStart, lineStart)
+        val to = minOf(spanEnd, lineEnd)
+        if (to <= from) return
+
+        var x1 = if (from <= lineStart) {
+            layout.getLineLeft(lineNumber)
+        } else {
+            layout.getPrimaryHorizontal(from)
+        }
+        var x2 = if (to >= layout.getLineVisibleEnd(lineNumber)) {
+            layout.getLineRight(lineNumber)
+        } else {
+            layout.getPrimaryHorizontal(to)
+        }
+        if (x2 < x1) {
+            val swap = x1
+            x1 = x2
+            x2 = swap
+        }
+        if (x2 <= x1) return
+
+        val verticalPadding = textPaint.textSize * 0.06f
+        rect.set(
+            x1,
+            baseline + textPaint.ascent() - verticalPadding,
+            x2,
+            baseline + textPaint.descent() + verticalPadding,
+        )
+        paint.color = color
+        val radius = textPaint.textSize * 0.12f
+        canvas.drawRoundRect(rect, radius, radius, paint)
     }
 }
