@@ -24,6 +24,14 @@ class ElawsRepository(
     private var cachedSession: Session? = null
     private var cachedApi: Pair<Session, ElawsApi>? = null
 
+    // 本文は 1MB を超えることがあり、JSON の再パースだけでも時間がかかる。
+    // 直近に開いた数件をメモリに残して、戻る・タブ切り替えを速くする。
+    private val bodyCache = object : LinkedHashMap<String, LawBody>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LawBody>?): Boolean =
+            size > 3
+    }
+    private val bodyCacheLock = Any()
+
     init {
         scope.launch {
             sessionStore.session.collect { value ->
@@ -92,6 +100,7 @@ class ElawsRepository(
         cachedSession = null
         cachedApi = null
         _session.value = null
+        synchronized(bodyCacheLock) { bodyCache.clear() }
         sessionStore.clear()
     }
 
@@ -110,10 +119,16 @@ class ElawsRepository(
 
     suspend fun laws(): List<DownloadedLaw> = call { it.laws().laws }
 
-    suspend fun lawBody(lawId: String): LawBody = call { it.lawBody(lawId) }
+    suspend fun lawBody(lawId: String): LawBody {
+        synchronized(bodyCacheLock) { bodyCache[lawId] }?.let { return it }
+        val body = call { it.lawBody(lawId) }
+        synchronized(bodyCacheLock) { bodyCache[lawId] = body }
+        return body
+    }
 
     suspend fun deleteLaw(lawId: String) {
         call { it.deleteLaw(lawId) }
+        synchronized(bodyCacheLock) { bodyCache.remove(lawId) }
     }
 
     suspend fun setLawFolder(filename: String, path: String) {
@@ -134,6 +149,8 @@ class ElawsRepository(
         temporary: Boolean = false,
     ): DownloadResponse = call {
         it.downloadLaw(lawId, revisionId, if (temporary) 1 else null)
+    }.also {
+        synchronized(bodyCacheLock) { bodyCache.remove(it.lawId) }
     }
 
     suspend fun selections(lawId: String): List<SelectionObject> = call {

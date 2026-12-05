@@ -244,9 +244,20 @@ fun ErrorBanner(message: String, onRetry: (() -> Unit)? = null) {
 }
 
 @Composable
-fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+fun LoadingState(modifier: Modifier = Modifier, label: String? = null) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         CircularProgressIndicator(color = ElawsAccent, strokeWidth = 2.dp)
+        if (label != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ElawsMuted,
+            )
+        }
     }
 }
 
@@ -334,7 +345,7 @@ fun ElawsBottomBar(
     ) {
         BottomItem("home", "法令", Icons.Outlined.MenuBook, currentRoute, onNavigate)
         BottomItem("search", "横断検索", Icons.Outlined.Search, currentRoute, onNavigate)
-        BottomItem("bookmarks", "ブックマーク", Icons.Outlined.BookmarkBorder, currentRoute, onNavigate)
+        BottomItem("bookmarks", "しおり", Icons.Outlined.BookmarkBorder, currentRoute, onNavigate)
         BottomItem("tags", "タグ", Icons.Outlined.Label, currentRoute, onNavigate)
         BottomItem("settings", "設定", Icons.Outlined.Settings, currentRoute, onNavigate)
     }
@@ -351,8 +362,21 @@ private fun androidx.compose.foundation.layout.RowScope.BottomItem(
     NavigationBarItem(
         selected = currentRoute == route,
         onClick = { onNavigate(route) },
-        icon = { Icon(icon, contentDescription = label) },
-        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        icon = {
+            Icon(
+                icon,
+                contentDescription = if (route == "bookmarks") "ブックマーク" else label,
+            )
+        },
+        label = {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
         colors = NavigationBarItemDefaults.colors(
             selectedIconColor = ElawsAccent,
             selectedTextColor = ElawsAccent,

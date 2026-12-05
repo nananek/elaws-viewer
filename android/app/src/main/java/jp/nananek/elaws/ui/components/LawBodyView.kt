@@ -21,14 +21,25 @@ import jp.nananek.elaws.util.LawSelectionRange
 import jp.nananek.elaws.util.LawTextBuild
 import jp.nananek.elaws.util.applyHighlightSpans
 import jp.nananek.elaws.util.buildLawText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LawBodyView(context: Context) : FrameLayout(context) {
     private val scrollView = ScrollView(context)
     private val textView = TextView(context)
     private var build: LawTextBuild? = null
     private var renderKey: String? = null
+    private val renderScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var renderJob: Job? = null
 
     var onSelectionAction: ((LawSelectionRange, LawSelectionAction) -> Unit)? = null
+    var onRendered: (() -> Unit)? = null
+
+    val isReady: Boolean get() = build != null
 
     init {
         layoutParams = ViewGroup.LayoutParams(
@@ -116,12 +127,22 @@ class LawBodyView(context: Context) : FrameLayout(context) {
             }
         }
         if (key == renderKey) return
-        val built = buildLawText(body, density)
-        applyHighlightSpans(built, selections, revealHidden) { textView.layout }
-        build = built
-        textView.text = built.text
-        textView.setTextIsSelectable(true)
         renderKey = key
+        renderJob?.cancel()
+        renderJob = renderScope.launch {
+            // 条文の整形とハイライト span の付与は数秒かかることがある。
+            // メインスレッドで行うとローディング表示が止まって見えるため、
+            // Default で組み立ててから TextView に渡す。
+            val built = withContext(Dispatchers.Default) {
+                buildLawText(body, density).also {
+                    applyHighlightSpans(it, selections, revealHidden) { textView.layout }
+                }
+            }
+            if (renderKey != key) return@launch
+            build = built
+            textView.text = built.text
+            onRendered?.invoke()
+        }
     }
 
     fun scrollToAnchor(anchor: String, center: Boolean = true) {
