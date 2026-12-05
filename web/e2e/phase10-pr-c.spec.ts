@@ -25,13 +25,14 @@ test.describe('Phase 10 PR C — navigation cleanup (#8 #9)', () => {
   });
 });
 
+
 test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)', () => {
   test.beforeEach(async ({ page }) => {
     const state = createMockState();
     await installApiMocks(page, state);
   });
 
-  test('= key opens AnchorJumpModal with numeric pad', async ({ page }) => {
+  test('= key opens AnchorJumpModal with 「条」「の」「項」「号」 field buttons', async ({ page }) => {
     await page.goto(`/law/${LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toHaveText('第一条');
 
@@ -39,14 +40,19 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
     const modal = page.getByTestId('anchor-jump-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByTestId('keypad')).toBeVisible();
+
     // Empty state: natural label shows the placeholder for 条.
     await expect(modal.getByTestId('natural-label')).toContainText('第');
     await expect(modal.getByTestId('natural-label')).toContainText('条');
-    // Enter button starts as 「条」 (confirms article number).
-    await expect(modal.getByTestId('enter-btn')).toHaveText('条');
+
+    await expect(modal.getByTestId('field-btn-article')).toHaveAttribute('aria-pressed', 'true');
+    await expect(modal.getByTestId('field-btn-of')).toBeDisabled();
+    await expect(modal.getByTestId('field-btn-paragraph')).toBeDisabled();
+    await expect(modal.getByTestId('field-btn-item')).toBeDisabled();
+    await expect(modal.getByTestId('enter-btn')).toHaveText('移動');
   });
 
-  test('typing 2 then Enter Enter scrolls to 第二条 (two-step Enter)', async ({ page }) => {
+  test('typing 2 then 移動 scrolls to 第二条', async ({ page }) => {
     await page.goto(`/law/${LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toHaveText('第一条');
 
@@ -56,14 +62,8 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
 
     await page.locator('body').press('2');
     await expect(modal.getByTestId('natural-label')).toContainText('第2');
+    await page.getByTestId('enter-btn').click();
 
-    // 1st Enter: confirm — modal stays open, Enter label flips to 「移動」.
-    await page.locator('body').press('Enter');
-    await expect(modal).toBeVisible();
-    await expect(modal.getByTestId('enter-btn')).toHaveText('移動');
-
-    // 2nd Enter: jump.
-    await page.locator('body').press('Enter');
     await expect(page.getByTestId('anchor-jump-modal')).toHaveCount(0);
     await expect(page.locator('[data-anchor="条2"]')).toBeInViewport();
   });
@@ -105,91 +105,84 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
   });
 });
 
-test.describe('Phase 10 PR C — テンキー `.` separator + smart-skip (民法 real fixture)', () => {
+test.describe('Phase 10 PR C — 条文ジャンプの欄選択 (民法 real fixture)', () => {
   test.beforeEach(async ({ page }) => {
     const state = createMockState();
     await installApiMocks(page, state);
   });
 
-  test('899.2.1 Enter Enter → 第899条の2 第1項 自然表記とジャンプ', async ({ page }) => {
+  async function openJump(page: import('@playwright/test').Page) {
     await page.goto(`/law/${REAL_MINPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="条899/頭"]').first()).toBeVisible();
-
-    await page.locator('body').press('=');
+    await page.getByTestId('anchor-jump-button').click();
     const modal = page.getByTestId('anchor-jump-modal');
     await expect(modal).toBeVisible();
+    return modal;
+  }
 
-    for (const k of ['8', '9', '9', '.', '2', '.', '1']) {
-      await page.locator('body').press(k);
-    }
-    // Natural display should read 第899条の2 第1項
+  test('899条の2 第1項: 「の」→2→「項」→1 でジャンプできる', async ({ page }) => {
+    const modal = await openJump(page);
+    for (const k of ['8', '9', '9']) await page.locator('body').press(k);
+
+    await expect(modal.getByTestId('field-btn-of')).toBeEnabled();
+    await expect(modal.getByTestId('field-btn-paragraph')).toBeEnabled();
+
+    await modal.getByTestId('field-btn-of').click();
+    await page.locator('body').press('2');
+    await modal.getByTestId('field-btn-paragraph').click();
+    await page.locator('body').press('1');
+
     await expect(modal.getByTestId('natural-label')).toContainText('第899条の2');
     await expect(modal.getByTestId('natural-label')).toContainText('第1項');
-    // Enter label is the current field 「項」 (typing paragraph).
-    await expect(modal.getByTestId('enter-btn')).toHaveText('項');
-
-    // Confirm → jump.
-    await page.locator('body').press('Enter');
-    await expect(modal.getByTestId('enter-btn')).toHaveText('移動');
-    await page.locator('body').press('Enter');
+    await page.getByTestId('enter-btn').click();
 
     await expect(page.getByTestId('anchor-jump-modal')).toHaveCount(0);
     await expect(page.locator('[data-anchor="条899_2/項1"]').first()).toBeInViewport();
   });
 
-  test('400 + . is a no-op (民法400条 has no sub-articles and only 1 paragraph)', async ({ page }) => {
-    await page.goto(`/law/${REAL_MINPO_LAW_ID}`);
-    await page.locator('body').press('=');
-    const modal = page.getByTestId('anchor-jump-modal');
-    await expect(modal).toBeVisible();
+  test('899条1項: 「の」を飛ばして「項」を直接選べる', async ({ page }) => {
+    const modal = await openJump(page);
+    for (const k of ['8', '9', '9']) await page.locator('body').press(k);
 
-    for (const k of ['4', '0', '0']) {
-      await page.locator('body').press(k);
-    }
-    // Both `.` and `+` buttons are disabled because no applicable next field.
-    await expect(modal.getByTestId('dot-btn')).toBeDisabled();
-    await expect(modal.getByTestId('plus-btn')).toBeDisabled();
+    await modal.getByTestId('field-btn-paragraph').click();
+    await page.locator('body').press('1');
+    await expect(modal.getByTestId('natural-label')).toContainText('第899条 第1項');
+    await page.getByTestId('enter-btn').click();
 
-    // Pressing `.` or `+` on the keyboard is also a no-op.
+    await expect(page.getByTestId('anchor-jump-modal')).toHaveCount(0);
+    await expect(page.locator('[data-anchor="条899/項1"]').first()).toBeInViewport();
+  });
+
+  test('400: の・号は無効、項は直接選べる', async ({ page }) => {
+    const modal = await openJump(page);
+    for (const k of ['4', '0', '0']) await page.locator('body').press(k);
+
+    await expect(modal.getByTestId('field-btn-of')).toBeDisabled();
+    await expect(modal.getByTestId('field-btn-item')).toBeDisabled();
+    await expect(modal.getByTestId('field-btn-paragraph')).toBeEnabled();
+
+    // 物理キーの . / + は、次に進める欄がないので何もしない。
     await page.locator('body').press('.');
     await page.locator('body').press('+');
     await expect(modal.getByTestId('natural-label')).not.toContainText('の');
     await expect(modal.getByTestId('natural-label')).not.toContainText('第1項');
 
-    // Enter Enter still jumps to 第400条.
-    await page.locator('body').press('Enter');
-    await page.locator('body').press('Enter');
+    await page.getByTestId('enter-btn').click();
     await expect(page.locator('[data-anchor="条400"]').first()).toBeInViewport();
   });
 
-  test('899 + . advances to の (民法899条 has sub-article 第899条の2)', async ({ page }) => {
-    await page.goto(`/law/${REAL_MINPO_LAW_ID}`);
-    await page.locator('body').press('=');
-    const modal = page.getByTestId('anchor-jump-modal');
-    await expect(modal).toBeVisible();
+  test('899 + . advances to の (physical keyboard shortcut)', async ({ page }) => {
+    const modal = await openJump(page);
+    for (const k of ['8', '9', '9']) await page.locator('body').press(k);
 
-    for (const k of ['8', '9', '9']) {
-      await page.locator('body').press(k);
-    }
-    // Both `.` and `+` buttons are enabled (same action); the upcoming-field
-    // hint 「の」 is shown on the wider `+` button.
-    await expect(modal.getByTestId('dot-btn')).toBeEnabled();
-    await expect(modal.getByTestId('plus-btn')).toBeEnabled();
-    await expect(modal.getByTestId('plus-btn')).toContainText('の');
-
+    await expect(modal.getByTestId('field-btn-of')).toBeEnabled();
     await page.locator('body').press('.');
-    // Now in の field — Enter label = 「の」, natural label shows trailing の_.
-    await expect(modal.getByTestId('enter-btn')).toHaveText('の');
-    await expect(modal.getByTestId('natural-label')).toContainText('第899条');
+    await expect(modal.getByTestId('field-btn-of')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.getByTestId('natural-label')).toContainText('の');
   });
 
-  test('`+` key advances field the same as `.` (physical numpad alias)', async ({ page }) => {
-    await page.goto(`/law/${REAL_MINPO_LAW_ID}`);
-    await page.locator('body').press('=');
-    const modal = page.getByTestId('anchor-jump-modal');
-
-    // 899+2+1 should produce the same state as 899.2.1
+  test('`+` key advances the same as `.` (physical numpad alias)', async ({ page }) => {
+    const modal = await openJump(page);
     for (const k of ['8', '9', '9', '+', '2', '+', '1']) {
       await page.locator('body').press(k);
     }
@@ -198,24 +191,33 @@ test.describe('Phase 10 PR C — テンキー `.` separator + smart-skip (民法
   });
 
   test('Backspace from の field rewinds to article field', async ({ page }) => {
-    await page.goto(`/law/${REAL_MINPO_LAW_ID}`);
-    await page.locator('body').press('=');
-    const modal = page.getByTestId('anchor-jump-modal');
-
+    const modal = await openJump(page);
     for (const k of ['8', '9', '9', '.']) {
       await page.locator('body').press(k);
     }
-    await expect(modal.getByTestId('enter-btn')).toHaveText('の');
+    await expect(modal.getByTestId('field-btn-of')).toHaveAttribute('aria-pressed', 'true');
 
     // Backspace with empty の rewinds to article field.
     await page.locator('body').press('Backspace');
-    await expect(modal.getByTestId('enter-btn')).toHaveText('条');
-    // Article value preserved.
+    await expect(modal.getByTestId('field-btn-article')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.getByTestId('natural-label')).toContainText('第899');
     // Next backspace deletes the last digit.
     await page.locator('body').press('Backspace');
     await expect(modal.getByTestId('natural-label')).toContainText('第89');
     await expect(modal.getByTestId('natural-label')).not.toContainText('第899');
+  });
+
+  test('jump target briefly flashes and then returns to normal', async ({ page }) => {
+    const modal = await openJump(page);
+    for (const k of ['8', '9', '9']) await page.locator('body').press(k);
+    await modal.getByTestId('field-btn-paragraph').click();
+    await page.locator('body').press('1');
+    await page.getByTestId('enter-btn').click();
+
+    const target = page.locator('[data-anchor="条899/項1"]').first();
+    await expect(target).toBeInViewport();
+    await expect(target).toHaveClass(/anchor-flash/);
+    await expect(target).not.toHaveClass(/anchor-flash/, { timeout: 2_000 });
   });
 });
 

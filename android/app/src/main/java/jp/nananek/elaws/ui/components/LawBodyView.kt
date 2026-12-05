@@ -1,11 +1,14 @@
 package jp.nananek.elaws.ui.components
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.text.Spannable
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ScrollView
@@ -14,12 +17,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import jp.nananek.elaws.data.LawBody
 import jp.nananek.elaws.data.SelectionObject
+import jp.nananek.elaws.ui.theme.ElawsAccent
 import jp.nananek.elaws.ui.theme.ElawsBg
 import jp.nananek.elaws.ui.theme.ElawsInk
 import jp.nananek.elaws.util.LawSelectionAction
 import jp.nananek.elaws.util.LawSelectionRange
 import jp.nananek.elaws.util.LawTextBuild
+import jp.nananek.elaws.util.TightBackgroundSpan
 import jp.nananek.elaws.util.applyHighlightSpans
+import jp.nananek.elaws.util.resolveAnchorRange
 import jp.nananek.elaws.util.buildLawText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +41,8 @@ class LawBodyView(context: Context) : FrameLayout(context) {
     private var renderKey: String? = null
     private val renderScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var renderJob: Job? = null
+    private var flashSpan: TightBackgroundSpan? = null
+    private var flashAnimator: ValueAnimator? = null
 
     var onSelectionAction: ((LawSelectionRange, LawSelectionAction) -> Unit)? = null
     var onRendered: (() -> Unit)? = null
@@ -162,7 +170,43 @@ class LawBodyView(context: Context) : FrameLayout(context) {
             val top = layout.getLineTop(line) + textView.paddingTop
             val centered = if (center) top - scrollView.height / 3 else top
             scrollView.smoothScrollTo(0, centered.coerceAtLeast(0))
+            flashRange(anchor)
         }
+    }
+
+    /** ジャンプ先が一瞬だけ色付いて戻る確認アニメーション。 */
+    private fun flashRange(anchor: String) {
+        val built = build ?: return
+        val range = resolveAnchorRange(built.index, anchor, null) ?: return
+        val spannable = textView.text as? Spannable ?: return
+        flashAnimator?.cancel()
+        flashSpan?.let { spannable.removeSpan(it) }
+        val base = ElawsAccent.toArgb()
+        val red = Color.red(base)
+        val green = Color.green(base)
+        val blue = Color.blue(base)
+        val span = TightBackgroundSpan(
+            Color.argb(46, red, green, blue),
+        ) { textView.layout }
+        flashSpan = span
+        spannable.setSpan(span, range.start, range.end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val animator = ValueAnimator.ofFloat(46f, 0f).apply {
+            duration = 700
+            addUpdateListener { anim ->
+                val alpha = (anim.animatedValue as Float).toInt().coerceIn(0, 255)
+                span.color = Color.argb(alpha, red, green, blue)
+                textView.invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    spannable.removeSpan(span)
+                    if (flashSpan === span) flashSpan = null
+                    textView.invalidate()
+                }
+            })
+        }
+        flashAnimator = animator
+        animator.start()
     }
 
     private fun selectionRange(): LawSelectionRange? {
@@ -214,6 +258,11 @@ class LawBodyView(context: Context) : FrameLayout(context) {
             from = idx + needle.length
         }
         return count
+    }
+
+    override fun onDetachedFromWindow() {
+        flashAnimator?.cancel()
+        super.onDetachedFromWindow()
     }
 
     private fun dp(value: Int): Int =

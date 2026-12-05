@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { LawBody } from '@elaws/shared/types';
 import { buildCompoundAnchor } from '@elaws/shared/anchor';
 import {
   buildLawIndex,
-  hasSubArticle,
-  hasMultipleParagraphs,
   hasItemsForParagraph,
+  hasMultipleParagraphs,
+  hasParagraphs,
+  hasSubArticle,
 } from './anchorStructure.js';
 import { Icon } from './Icon.js';
 import { Modal } from './Modal.js';
@@ -23,19 +24,8 @@ const PREV: Record<FieldKey, FieldKey | null> = {
   paragraph: 'of',
   item: 'paragraph',
 };
-
-// Explicit grid-placement classes so Tailwind keeps them in the build.
-const DIGIT_BTNS: Array<{ d: string; cls: string }> = [
-  { d: '7', cls: 'col-start-1 row-start-2' },
-  { d: '8', cls: 'col-start-2 row-start-2' },
-  { d: '9', cls: 'col-start-3 row-start-2' },
-  { d: '4', cls: 'col-start-1 row-start-3' },
-  { d: '5', cls: 'col-start-2 row-start-3' },
-  { d: '6', cls: 'col-start-3 row-start-3' },
-  { d: '1', cls: 'col-start-1 row-start-4' },
-  { d: '2', cls: 'col-start-2 row-start-4' },
-  { d: '3', cls: 'col-start-3 row-start-4' },
-];
+const FIELDS: FieldKey[] = ['article', 'of', 'paragraph', 'item'];
+const DIGITS = ['7', '8', '9', '4', '5', '6', '1', '2', '3'];
 
 interface Props {
   body: LawBody;
@@ -44,17 +34,11 @@ interface Props {
 }
 
 /**
- * Numeric-pad jump modal.
+ * 条文番号ジャンプ。
  *
- * Input model:
- *   0-9      append digit to active field
- *   .        advance to next applicable field (smart skip based on law structure)
- *   Enter    1st press: confirm current field (label = field name)
- *            2nd press / confirmed state: jump (label = 移動)
- *   Backspace  delete one digit; if field empty, rewind to previous field
- *   Esc      close
- *
- * Example: `899.2.1` Enter Enter → 第899条の2 第1項 へジャンプ
+ * 「条」「の」「項」「号」のボタンで入力する欄を選ぶ。押せる欄は黒、
+ * 押せない欄はグレーで表示する。`899条2項` と `899条の2 2項` の
+ * どちらも、項を直接選ぶか「の」を選ぶかで入力できる。
  */
 export function AnchorJumpModal({ body, onClose, onJump }: Props) {
   const index = useMemo(() => buildLawIndex(body), [body]);
@@ -65,7 +49,6 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
     item: '',
   });
   const [active, setActive] = useState<FieldKey>('article');
-  const [confirmed, setConfirmed] = useState(false);
 
   function articleKey(): string | null {
     const n = parseInt(vals.article, 10);
@@ -74,62 +57,55 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
     return m != null && Number.isFinite(m) ? `${n}_${m}` : `${n}`;
   }
 
-  function nextFieldOf(from: FieldKey): FieldKey | null {
+  function fieldEnabled(field: FieldKey): boolean {
+    if (field === 'article') return true;
     const n = parseInt(vals.article, 10);
-    if (!Number.isFinite(n)) return null;
+    if (!Number.isFinite(n)) return false;
     const ak = articleKey();
-    if (from === 'article') {
-      if (hasSubArticle(index, n)) return 'of';
-      if (ak && hasMultipleParagraphs(index, ak)) return 'paragraph';
-      return null;
+    if (!ak) return false;
+    if (field === 'of') return hasSubArticle(index, n);
+    if (field === 'paragraph') return hasParagraphs(index, ak);
+    const p = parseInt(vals.paragraph, 10);
+    return Number.isFinite(p) && hasItemsForParagraph(index, ak, p);
+  }
+
+  function selectField(field: FieldKey) {
+    if (fieldEnabled(field)) setActive(field);
+  }
+
+  /** Physical keyboard `+` / `.` shortcut. The visible UI uses field buttons. */
+  function advanceSmart() {
+    if (!vals[active]) return;
+    const n = parseInt(vals.article, 10);
+    if (!Number.isFinite(n)) return;
+    const ak = articleKey();
+    const p = parseInt(vals.paragraph, 10);
+    let next: FieldKey | null = null;
+    if (active === 'article') {
+      if (hasSubArticle(index, n)) next = 'of';
+      else if (ak && hasMultipleParagraphs(index, ak)) next = 'paragraph';
+    } else if (active === 'of') {
+      if (ak && hasMultipleParagraphs(index, ak)) next = 'paragraph';
+    } else if (active === 'paragraph') {
+      if (ak && Number.isFinite(p) && hasItemsForParagraph(index, ak, p)) next = 'item';
     }
-    if (from === 'of') {
-      if (ak && hasMultipleParagraphs(index, ak)) return 'paragraph';
-      return null;
-    }
-    if (from === 'paragraph') {
-      const p = parseInt(vals.paragraph, 10);
-      if (!Number.isFinite(p) || !ak) return null;
-      if (hasItemsForParagraph(index, ak, p)) return 'item';
-      return null;
-    }
-    return null;
+    if (next) setActive(next);
   }
 
   function appendDigit(d: string) {
-    setConfirmed(false);
-    setVals((prev) => ({ ...prev, [active]: prev[active] + d }));
+    setVals((prev) => {
+      if (prev[active].length >= 4) return prev;
+      return { ...prev, [active]: prev[active] + d };
+    });
   }
 
   function backspace() {
-    setConfirmed(false);
     if (vals[active].length > 0) {
       setVals((prev) => ({ ...prev, [active]: prev[active].slice(0, -1) }));
     } else {
       const prev = PREV[active];
       if (prev) setActive(prev);
     }
-  }
-
-  function advance() {
-    if (!vals[active]) return; // nothing typed yet
-    const nxt = nextFieldOf(active);
-    if (!nxt) return; // no applicable next field
-    setActive(nxt);
-    setConfirmed(false);
-  }
-
-  function pressEnter() {
-    if (confirmed) {
-      submit();
-      return;
-    }
-    if (!vals[active]) {
-      // Empty field — only allow jump if some earlier field has content
-      if (vals.article) submit();
-      return;
-    }
-    setConfirmed(true);
   }
 
   function submit() {
@@ -156,7 +132,7 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
       }
       if (e.key === 'Enter') {
         e.preventDefault();
-        pressEnter();
+        submit();
         return;
       }
       if (e.key === 'Backspace') {
@@ -164,15 +140,14 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
         backspace();
         return;
       }
+      if (e.key === '.' || e.key === '+') {
+        e.preventDefault();
+        advanceSmart();
+        return;
+      }
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         appendDigit(e.key);
-        return;
-      }
-      if (e.key === '.' || e.key === '+') {
-        e.preventDefault();
-        advance();
-        return;
       }
     }
     window.addEventListener('keydown', onKey, { capture: true });
@@ -182,97 +157,95 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
       } as EventListenerOptions);
   });
 
-  const enterLabel = confirmed ? '移動' : FIELD_LABEL[active];
-  const nextOfCurrent = nextFieldOf(active);
-  const dotEnabled = !!nextOfCurrent && !!vals[active];
-  const dotHint = nextOfCurrent ? FIELD_LABEL[nextOfCurrent] : '';
+  const moveEnabled = Number.isFinite(parseInt(vals.article, 10));
 
   return (
     <Modal open onClose={onClose} label="条文番号ジャンプ" testId="anchor-jump-modal" className="max-w-sm">
       <div className="space-y-3 p-4">
+        <div className="flex items-center">
+          <span className="text-sm font-semibold text-muted">条文ジャンプ</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-surface hover:text-ink"
+            aria-label="閉じる"
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+
         <div
           className="min-h-[2.5rem] py-2 text-center text-xl font-semibold text-ink"
           data-testid="natural-label"
         >
-          {renderNaturalLabel(vals, active, confirmed)}
+          {renderNaturalLabel(vals, active)}
         </div>
 
-        {/* Physical numpad layout: 4 columns × 5 rows.
-              row1: . . ⌫ ×
-              row2: 7 8 9 + (spans 2 rows)
-              row3: 4 5 6 +
-              row4: 1 2 3 E (spans 2 rows; label dynamic)
-              row5: 0 (spans 2 cols) . E
-            ` +` is aliased to `.` (next-field advance) — same action, two physical keys. */}
-        <div className="grid grid-cols-4 grid-rows-5 gap-2 font-mono text-lg select-none" data-testid="keypad">
-          <button
-            type="button"
-            onClick={backspace}
-            className="col-start-3 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
-            aria-label="一文字削除"
-          >
-            ⌫
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="col-start-4 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
-            aria-label="閉じる"
-          >
-            <Icon name="close" size={18} className="mx-auto" />
-          </button>
+        <div className="grid grid-cols-4 gap-2" data-testid="field-buttons">
+          {FIELDS.map((field) => {
+            const enabled = fieldEnabled(field);
+            const selected = active === field;
+            return (
+              <button
+                key={field}
+                type="button"
+                disabled={!enabled}
+                aria-pressed={selected}
+                onClick={() => selectField(field)}
+                data-testid={`field-btn-${field}`}
+                className={`min-h-11 rounded-md border text-sm font-semibold ${
+                  selected
+                    ? 'border-accent bg-accent-soft text-ink'
+                    : 'border-border bg-surface text-ink'
+                } disabled:cursor-not-allowed disabled:border-border disabled:bg-surface disabled:text-muted disabled:opacity-60`}
+              >
+                {FIELD_LABEL[field]}
+              </button>
+            );
+          })}
+        </div>
 
-          {DIGIT_BTNS.map(({ d, cls }) => (
+        <div className="grid grid-cols-3 gap-2 font-mono text-lg select-none" data-testid="keypad">
+          {DIGITS.map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => appendDigit(d)}
-              className={`min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted ${cls}`}
+              className="min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted"
             >
               {d}
             </button>
           ))}
-
-          <button
-            type="button"
-            onClick={advance}
-            disabled={!dotEnabled}
-            className="col-start-4 row-span-2 row-start-2 flex min-h-12 flex-col items-center justify-center rounded-md border border-border bg-surface text-sm text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
-            data-testid="plus-btn"
-            title="次のフィールドへ ( + or . )"
-          >
-            <span>+</span>
-            {dotHint && <span className="mt-0.5 text-xs text-muted">→ {dotHint}</span>}
-          </button>
-
           <button
             type="button"
             onClick={() => appendDigit('0')}
-            className="col-span-2 col-start-1 row-start-5 min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted"
+            className="col-span-2 min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted"
           >
             0
           </button>
-
           <button
             type="button"
-            onClick={advance}
-            disabled={!dotEnabled}
-            className="col-start-3 row-start-5 min-h-12 rounded-md border border-border bg-surface py-2 text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
-            data-testid="dot-btn"
-            title="次のフィールドへ ( . or + )"
+            onClick={backspace}
+            className="min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
+            aria-label="一文字削除"
           >
-            .
-          </button>
-
-          <button
-            type="button"
-            onClick={pressEnter}
-            className="col-span-1 col-start-4 row-span-2 row-start-4 flex min-h-12 items-center justify-center rounded-md bg-accent text-sm font-semibold text-white hover:bg-accent-strong"
-            data-testid="enter-btn"
-          >
-            {enterLabel}
+            ⌫
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={submit}
+          disabled={!moveEnabled}
+          className="btn btn-primary w-full"
+          data-testid="enter-btn"
+        >
+          移動
+        </button>
+
+        <p className="text-xs text-muted">
+          「条」「の」「項」「号」で入力する欄を選べます。
+        </p>
       </div>
     </Modal>
   );
@@ -281,14 +254,11 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
 function renderNaturalLabel(
   vals: Record<FieldKey, string>,
   active: FieldKey,
-  confirmed: boolean,
 ) {
   const cls = (key: FieldKey) =>
-    !confirmed && active === key
-      ? 'underline decoration-2 decoration-ink animate-pulse'
-      : '';
+    active === key ? 'underline decoration-2 decoration-ink animate-pulse' : '';
   const placeholder = (key: FieldKey) =>
-    !confirmed && active === key ? '_' : '';
+    active === key ? '_' : '';
 
   const parts: React.ReactNode[] = [];
   parts.push(
