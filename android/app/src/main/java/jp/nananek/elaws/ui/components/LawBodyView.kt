@@ -99,7 +99,9 @@ class LawBodyView(context: Context) : FrameLayout(context) {
             for (s in selections) {
                 append('|').append(s.uuid).append(':').append(s.style)
                 append(':').append(s.startAnchor).append(':').append(s.startIndexInRow)
-                append(':').append(s.startString).append(':').append(s.endAnchor)
+                append(':').append(s.startString)
+                append(':').append(s.startStringOccurrenceIndex)
+                append(':').append(s.endAnchor)
                 append(':').append(s.endString).append(':').append(s.isDeleted)
             }
         }
@@ -112,7 +114,7 @@ class LawBodyView(context: Context) : FrameLayout(context) {
         renderKey = key
     }
 
-    fun scrollToAnchor(anchor: String) {
+    fun scrollToAnchor(anchor: String, center: Boolean = true) {
         val offsets = build?.anchorOffsets ?: return
         var current = anchor
         var offset: Int? = offsets[current]
@@ -126,7 +128,9 @@ class LawBodyView(context: Context) : FrameLayout(context) {
         textView.post {
             val layout = textView.layout ?: return@post
             val line = layout.getLineForOffset(target)
-            scrollView.smoothScrollTo(0, layout.getLineTop(line) + textView.paddingTop)
+            val top = layout.getLineTop(line) + textView.paddingTop
+            val centered = if (center) top - scrollView.height / 3 else top
+            scrollView.smoothScrollTo(0, centered.coerceAtLeast(0))
         }
     }
 

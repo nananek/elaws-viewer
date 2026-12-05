@@ -30,11 +30,26 @@ data class LawRun(
     val isSentence: Boolean,
 )
 
+data class TextRange(
+    val start: Int,
+    val end: Int,
+) {
+    val length: Int get() = end - start
+}
+
+data class LawTextIndex(
+    val text: String,
+    val anchorRanges: Map<String, TextRange>,
+)
+
 data class LawTextBuild(
     val text: SpannableStringBuilder,
+    val index: LawTextIndex,
     val runs: List<LawRun>,
     val anchorOffsets: Map<String, Int>,
-)
+) {
+    val anchorRanges: Map<String, TextRange> get() = index.anchorRanges
+}
 
 private data class RunSpec(
     val text: String,
@@ -224,7 +239,60 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
 
     body.nodes.forEach { walk(it, 0) }
     resolveContainerOffsets(body.nodes, runs, anchorOffsets)
-    return LawTextBuild(builder, runs, anchorOffsets)
+    val ranges = buildAnchorRanges(body.nodes, runs)
+    return LawTextBuild(
+        text = builder,
+        index = LawTextIndex(builder.toString(), ranges),
+        runs = runs,
+        anchorOffsets = anchorOffsets,
+    )
+}
+
+/**
+ * Node anchor → the text range covered by that node's runs.
+ *
+ * Runs only exist for text-bearing nodes, but legacy selections often point at
+ * a container anchor such as `条176` (article) or `条1/項3/頭` (paragraph
+ * number). Keeping a range for every node lets the renderer resolve those
+ * anchors without guessing. Multiple runs under one anchor are merged.
+ */
+private fun buildAnchorRanges(
+    nodes: List<LawNode>,
+    runs: List<LawRun>,
+): Map<String, TextRange> {
+    val byAnchor = runs.groupBy { it.anchor }
+    val ranges = mutableMapOf<String, TextRange>()
+
+    fun merge(anchor: String, range: TextRange) {
+        if (anchor.isBlank()) return
+        val current = ranges[anchor]
+        ranges[anchor] = if (current == null) {
+            range
+        } else {
+            TextRange(minOf(current.start, range.start), maxOf(current.end, range.end))
+        }
+    }
+
+    fun walk(node: LawNode): TextRange? {
+        var start = Int.MAX_VALUE
+        var end = -1
+        byAnchor[node.anchor]?.forEach { run ->
+            start = minOf(start, run.start)
+            end = maxOf(end, run.end)
+        }
+        for (child in node.children) {
+            val childRange = walk(child) ?: continue
+            start = minOf(start, childRange.start)
+            end = maxOf(end, childRange.end)
+        }
+        if (start == Int.MAX_VALUE || end <= start) return null
+        val range = TextRange(start, end)
+        merge(node.anchor, range)
+        return range
+    }
+
+    nodes.forEach { walk(it) }
+    return ranges
 }
 
 private fun resolveContainerOffsets(
@@ -446,63 +514,6 @@ private fun applyParentheticalStyles(
                         segmentStart = -1
                     }
                 }
-            }
-        }
-    }
-}
-
-fun applyHighlightSpans(
-    build: LawTextBuild,
-    selections: List<SelectionObject>,
-    revealHidden: Boolean,
-) {
-    val runsByAnchor = build.runs.associateBy { it.anchor }
-    val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-    for (selection in selections) {
-        if (selection.isDeleted) continue
-        val style = styleFor(selection.style) ?: continue
-        val startRun = runsByAnchor[selection.startAnchor] ?: continue
-        val endRun = runsByAnchor[selection.endAnchor] ?: startRun
-        var start = (startRun.start + selection.startIndexInRow).coerceIn(startRun.start, startRun.end)
-        if (selection.startString.isNotEmpty()) {
-            val hinted = startRun.text.indexOf(selection.startString)
-            if (start == startRun.end || (hinted >= 0 && selection.startIndexInRow > startRun.text.length)) {
-                start = if (hinted >= 0) startRun.start + hinted else start
-            }
-        }
-        val end = if (selection.startAnchor == selection.endAnchor) {
-            (start + selection.startString.length).coerceAtMost(startRun.end)
-        } else {
-            val endNeedle = selection.endString.orEmpty()
-            val idx = if (endNeedle.isNotEmpty()) endRun.text.lastIndexOf(endNeedle) else -1
-            if (idx >= 0) endRun.start + idx + endNeedle.length else endRun.end
-        }
-        if (end <= start) continue
-        when (style.kind) {
-            HighlightKind.Marker -> {
-                build.text.setSpan(
-                    BackgroundColorSpan(style.color.toArgb()),
-                    start,
-                    end,
-                    flags,
-                )
-                if (selection.style == 104 && !revealHidden) {
-                    build.text.setSpan(
-                        ForegroundColorSpan(android.graphics.Color.TRANSPARENT),
-                        start,
-                        end,
-                        flags,
-                    )
-                }
-            }
-            HighlightKind.Underline -> {
-                build.text.setSpan(
-                    BackgroundColorSpan(style.color.copy(alpha = 0.22f).toArgb()),
-                    start,
-                    end,
-                    flags,
-                )
-                build.text.setSpan(UnderlineSpan(), start, end, flags)
             }
         }
     }
