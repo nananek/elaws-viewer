@@ -47,6 +47,7 @@ func (s *Server) handleRevisions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDownloadLaw(w http.ResponseWriter, r *http.Request) {
+	temporary := r.URL.Query().Get("temporary") == "1"
 	lawID := r.PathValue("lawId")
 	revisionID := r.URL.Query().Get("revisionId")
 	target := lawID
@@ -90,14 +91,17 @@ func (s *Server) handleDownloadLaw(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store_error", err.Error())
 		return
 	}
-	uuid, err := s.store.UpsertDownloadedLaw(body.LawNum, body.LawTitle, "", resolved)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "store_error", err.Error())
-		return
+	var uuid string
+	if !temporary {
+		uuid, err = s.store.UpsertDownloadedLaw(body.LawNum, body.LawTitle, "", resolved)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "store_error", err.Error())
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"lawId": resolved, "lawNum": body.LawNum, "lawTitle": body.LawTitle,
-		"nodes": len(body.Nodes), "uuid": uuid,
+		"nodes": len(body.Nodes), "uuid": uuid, "temporary": temporary,
 	})
 }
 

@@ -117,10 +117,12 @@ test.describe('Realtime SSE sync across browser contexts (real backend)', () => 
     try {
       const pageA = await ctxA.newPage();
       const pageB = await ctxB.newPage();
-
       // Mount both pages so both EventSource connections are open.
       await pageA.goto('/');
       await pageB.goto('/');
+      // The tab sheet is the only place open tabs are rendered now.
+      await pageB.getByTestId('law-tabs-button').click();
+      await expect(pageB.getByTestId('roppo-set-modal')).toBeVisible();
 
       // Initially neither context has any tabs.
       await expect(pageA.locator('[data-tab-law-id]')).toHaveCount(0);
@@ -142,7 +144,7 @@ test.describe('Realtime SSE sync across browser contexts (real backend)', () => 
       expect(putStatus).toBe(200);
 
       // The PUT broadcast must reach pageB's EventSource → useTabs setState
-      // → LawTabs renders the new tab. Give it a generous timeout because
+      // → the tab sheet renders the new tab. Give it a generous timeout because
       // SSE has a heartbeat / debounce path before the DOM updates.
       await expect(pageB.locator('[data-tab-law-id="SSE_SYNC_TEST"]')).toBeVisible({
         timeout: 5_000,

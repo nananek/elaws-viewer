@@ -42,6 +42,9 @@ export function registerChangeFeedInvalidations(queryClient: QueryClient): () =>
       case 'folders':
         void queryClient.invalidateQueries({ queryKey: ['folders'] });
         return;
+      case 'roppoSets':
+        void queryClient.invalidateQueries({ queryKey: ['roppoSets'] });
+        return;
     }
   });
 }

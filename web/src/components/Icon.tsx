@@ -20,7 +20,13 @@ interface IconProps {
     | 'list'
     | 'check'
     | 'eye'
-    | 'eye-off';
+    | 'eye-off'
+    | 'layers'
+    | 'folder-plus'
+    | 'grid'
+    | 'edit'
+    | 'trash'
+    | 'menu';
   size?: number;
   className?: string;
 }
@@ -45,6 +51,12 @@ const paths: Record<IconProps['name'], ReactNode> = {
   check: <path d="m5 12 5 5L20 6" />,
   eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
   'eye-off': <><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.5 10.5 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.8M6.2 6.2A17 17 0 0 0 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.9-.8" /></>,
+  layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5M3 17l9 5 9-5" /></>,
+  'folder-plus': <><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z" /><path d="M12 11v6M9 14h6" /></>,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+  edit: <><path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></>,
+  trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" /></>,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
 };
 
 export function Icon({ name, size = 18, className }: IconProps) {

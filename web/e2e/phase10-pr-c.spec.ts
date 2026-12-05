@@ -282,7 +282,7 @@ test.describe('Phase 10 PR C — Settings UI rewrite (#10)', () => {
   });
 });
 
-test.describe('Phase 10 PR C — Home + AddLawModal + FolderTree (#6)', () => {
+test.describe('Phase 10 PR C — Home + AddLawModal (#6)', () => {
   test.beforeEach(async ({ page }) => {
     const state = createMockState();
     await installApiMocks(page, state);

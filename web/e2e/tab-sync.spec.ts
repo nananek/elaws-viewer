@@ -17,6 +17,11 @@ import {
  * opened these tabs" by seeding state.tabs.
  */
 
+async function openTabModal(page: import('@playwright/test').Page): Promise<void> {
+  await page.getByTestId('law-tabs-button').click();
+  await expect(page.getByTestId('roppo-set-modal')).toBeVisible();
+}
+
 test.describe('Tabs cold-start hydrate', () => {
   test('GET /api/tabs populates tabs on initial load (other device already had them)', async ({ page }) => {
     const state = createMockState();
@@ -29,7 +34,8 @@ test.describe('Tabs cold-start hydrate', () => {
     await installApiMocks(page, state);
 
     await page.goto('/');
-    // Both tab labels should be present in the tab bar even though we
+    await openTabModal(page);
+    // Both tab labels should be present in the tab sheet even though we
     // never visited their URLs in this session.
     await expect(
       page.locator('[data-tab-law-id="OTHER_DEVICE_A"]'),
@@ -84,6 +90,7 @@ test.describe('Tabs mutations PUT the new list', () => {
     // without needing hover.
     await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
+    await openTabModal(page);
 
     const activeClose = page
       .locator('[data-tab-law-id][data-active="1"]')
@@ -113,6 +120,7 @@ test.describe('Tabs sync resilience', () => {
     // Body still renders; the failed hydrate just leaves whatever was in
     // localStorage (here: nothing).
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
+    await openTabModal(page);
     // And the just-opened tab is locally usable.
     await expect(
       page.locator(`[data-tab-law-id="${LAW_ID}"]`),

@@ -164,6 +164,12 @@ func (s *Server) registerProtected(mux *http.ServeMux, prefix string) {
 	add(http.MethodGet, "/tabs", s.handleGetTabs)
 	add(http.MethodPut, "/tabs", s.handlePutTabs)
 
+	add(http.MethodGet, "/roppo-sets", s.handleListRoppoSets)
+	add(http.MethodPost, "/roppo-sets/ensure", s.handleEnsureRoppoSets)
+	add(http.MethodPost, "/roppo-sets", s.handleCreateRoppoSet)
+	add(http.MethodPut, "/roppo-sets/{uuid}", s.handleReplaceRoppoSet)
+	add(http.MethodDelete, "/roppo-sets/{uuid}", s.handleDeleteRoppoSet)
+
 	add(http.MethodGet, "/events", s.handleEvents)
 	add(http.MethodGet, "/search/global", s.handleSearchGlobal)
 	add(http.MethodGet, "/search/in-law/{lawId}", s.handleSearchInLaw)
