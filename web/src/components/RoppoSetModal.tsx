@@ -30,6 +30,7 @@ export function RoppoSetModal({ open, onClose, onSearchAll }: Props) {
   const [opening, setOpening] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const rowRef = useRef<HTMLDivElement | null>(null);
+  const centeredRef = useRef<string | null>(null);
 
   const set = lib.selectedSet;
 
@@ -92,14 +93,24 @@ export function RoppoSetModal({ open, onClose, onSearchAll }: Props) {
     }
   }, [open, set, currentTitle]);
 
-  // Center the current law after the group renders.
+  // Center the current law once when the sheet opens (or the set changes).
+  // Do not re-center on every group toggle; that made expansion jump back to
+  // the current law and look like it grew upward.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      centeredRef.current = null;
+      return;
+    }
+    if (!currentTitle) return;
+    const key = `${set?.uuid ?? ''}:${currentLawId ?? ''}`;
+    if (centeredRef.current === key) return;
     const t = window.setTimeout(() => {
-      rowRef.current?.scrollIntoView({ block: 'center', behavior: 'auto' });
+      if (!rowRef.current) return;
+      rowRef.current.scrollIntoView({ block: 'center', behavior: 'auto' });
+      centeredRef.current = key;
     }, 30);
     return () => window.clearTimeout(t);
-  }, [open, set?.uuid, currentLawId, expandedGroups]);
+  }, [open, set?.uuid, currentLawId, currentTitle, expandedGroups]);
 
   if (!set) {
     return (

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  LAW_ID, buildLawBody, createMockState, installApiMocks,
+  LAW_ID, REAL_MINPO_LAW_ID, buildLawBody, createMockState, installApiMocks,
 } from './fixtures.js';
 
 const PHONE = { width: 390, height: 844 };
@@ -132,6 +132,50 @@ test.describe('File browser — 六法セット', () => {
     await tabs.getByTestId('roppo-tab-set-set-custom').click();
     await page.locator('body').press('Escape');
     await expect(page.getByTestId('file-browser-content')).toContainText('自分のまとめ');
+  });
+
+  test('toggling a group does not recenter the current law', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as Window & { __scrollIntoViewCalls?: number };
+      w.__scrollIntoViewCalls = 0;
+      const original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
+        w.__scrollIntoViewCalls = (w.__scrollIntoViewCalls ?? 0) + 1;
+        return original.call(this, arg);
+      };
+    });
+
+    await page.goto(`/law/${REAL_MINPO_LAW_ID}`);
+    await page.getByTestId('law-tabs-button').click();
+    const modal = page.getByTestId('roppo-set-modal');
+    await modal.getByTestId('roppo-tab-set-shihou').click();
+
+    const group = (title: string) =>
+      modal.getByTestId('roppo-tab-group').filter({ hasText: title });
+    await expect(group('民法')).toBeVisible();
+    await expect(modal.locator('[data-active="1"]').last()).toBeVisible();
+    await page.waitForTimeout(200);
+
+    const callsAfterOpen = await page.evaluate(
+      () => (window as Window & { __scrollIntoViewCalls?: number }).__scrollIntoViewCalls ?? 0,
+    );
+    expect(callsAfterOpen).toBeGreaterThan(0);
+
+    await group('憲法').click();
+    await page.waitForTimeout(200);
+    expect(
+      await page.evaluate(
+        () => (window as Window & { __scrollIntoViewCalls?: number }).__scrollIntoViewCalls ?? 0,
+      ),
+    ).toBe(callsAfterOpen);
+
+    await group('憲法').click();
+    await page.waitForTimeout(200);
+    expect(
+      await page.evaluate(
+        () => (window as Window & { __scrollIntoViewCalls?: number }).__scrollIntoViewCalls ?? 0,
+      ),
+    ).toBe(callsAfterOpen);
   });
 
   test('custom set can be renamed and receive a new group', async ({ page }) => {
