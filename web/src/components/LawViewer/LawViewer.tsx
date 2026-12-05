@@ -20,7 +20,6 @@ import { SelectionMenu } from './SelectionMenu.js';
 import { EditSelectionMenu } from './EditSelectionMenu.js';
 import { AnchorJumpModal } from '../AnchorJumpModal.js';
 import { InLawSearchModal } from '../InLawSearchModal.js';
-import { TabSwitcher } from '../TabSwitcher.js';
 import { Icon } from '../Icon.js';
 
 interface Props {
@@ -363,9 +362,6 @@ export function LawViewer({ body }: Props) {
                 </span>
               )}
               <span className="text-sm text-muted">{body.lawNum}</span>
-            </div>
-            <div className="ml-auto flex items-center gap-2">
-              <TabSwitcher currentLawId={body.lawId} />
             </div>
           </div>
         </div>

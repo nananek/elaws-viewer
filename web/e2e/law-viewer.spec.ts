@@ -206,7 +206,7 @@ test.describe('LawViewer — Issue [A] regressions', () => {
     await expect(page.locator('[data-anchor="条103/項1/文1"]')).toContainText('この憲法施行');
   });
 
-  test('#2 SPA tab click: real-憲法 body renders after switching back via LawTabs', async ({ page }) => {
+  test('#2 SPA tab click: real-憲法 body renders after switching back via the tab sheet', async ({ page }) => {
     // Open both tabs via direct navigation (full-load on each)
     await page.goto(`/law/${LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toHaveText('第一条');
@@ -214,15 +214,19 @@ test.describe('LawViewer — Issue [A] regressions', () => {
     await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="題名"]')).toHaveText('日本国憲法');
 
-    // Now both tabs exist in localStorage. Click the LAW tab via SPA nav,
-    // then click 憲法 tab — this is the path the user actually walks.
-    const lawTab = page.locator('nav, .text-sm').locator('a').filter({ hasText: 'テスト法' }).first();
-    await lawTab.click();
+    // Now both tabs exist. Switch through the tab sheet, the path the user
+    // actually walks.
+    await page.getByTestId('law-tabs-button').click();
+    let modal = page.getByTestId('roppo-set-modal');
+    await expect(modal).toBeVisible();
+    await modal.locator(`[data-tab-law-id="${LAW_ID}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/law/${LAW_ID}$`));
     await expect(page.locator('[data-anchor="条1/頭"]')).toHaveText('第一条');
 
-    const kenpoTab = page.locator('nav, .text-sm').locator('a').filter({ hasText: '日本国憲法' }).first();
-    await kenpoTab.click();
+    await page.getByTestId('law-tabs-button').click();
+    modal = page.getByTestId('roppo-set-modal');
+    await expect(modal).toBeVisible();
+    await modal.locator(`[data-tab-law-id="${REAL_KENPO_LAW_ID}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/law/${REAL_KENPO_LAW_ID}$`));
 
     // Now the canary: every part of the real 憲法 body must render after SPA switch.

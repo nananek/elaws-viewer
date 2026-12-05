@@ -186,12 +186,15 @@ export function startTabsSync(): void {
     if (change.resource !== 'tabs') return;
     if (change.clientId === myId) return; // self-echo, ignore
     const current = useTabs.getState().tabs;
+    // `tabs` may be omitted from the wire payload when the list is empty
+    // (`omitempty` on the Go side), so treat a missing field as [].
+    const next = change.tabs ?? [];
     // No-op when the server's view already matches what we have (the
     // initial snapshot after our own PUT is the common case).
-    if (sameTabs(current, change.tabs)) return;
+    if (sameTabs(current, next)) return;
     applyingSseUpdate = true;
     try {
-      useTabs.setState({ tabs: change.tabs });
+      useTabs.setState({ tabs: next });
     } finally {
       applyingSseUpdate = false;
     }

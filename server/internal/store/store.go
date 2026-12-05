@@ -215,6 +215,50 @@ func (s *Store) migrate() error {
 		return err
 	}
 
+	// 六法セット: named reading lists independent of the downloaded-law
+	// folders. Built-in sets are seeded by the client from the official
+	// Ministry of Justice lists and are read-only.
+	if _, err := s.db.Exec(`
+		CREATE TABLE IF NOT EXISTS roppo_sets (
+			uuid TEXT PRIMARY KEY,
+			slug TEXT NOT NULL DEFAULT '',
+			name TEXT NOT NULL,
+			builtin INTEGER NOT NULL DEFAULT 0,
+			read_only INTEGER NOT NULL DEFAULT 0,
+			order_index INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		);
+		CREATE UNIQUE INDEX IF NOT EXISTS idx_roppo_sets_slug
+			ON roppo_sets(slug) WHERE slug <> '';
+		CREATE TABLE IF NOT EXISTS roppo_set_groups (
+			uuid TEXT PRIMARY KEY,
+			set_uuid TEXT NOT NULL,
+			title TEXT NOT NULL,
+			order_index INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			FOREIGN KEY (set_uuid) REFERENCES roppo_sets(uuid) ON DELETE CASCADE
+		);
+		CREATE INDEX IF NOT EXISTS idx_roppo_groups_set ON roppo_set_groups(set_uuid, order_index);
+		CREATE TABLE IF NOT EXISTS roppo_set_items (
+			uuid TEXT PRIMARY KEY,
+			set_uuid TEXT NOT NULL,
+			group_uuid TEXT NOT NULL,
+			law_title TEXT NOT NULL,
+			law_id TEXT,
+			order_index INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			FOREIGN KEY (set_uuid) REFERENCES roppo_sets(uuid) ON DELETE CASCADE,
+			FOREIGN KEY (group_uuid) REFERENCES roppo_set_groups(uuid) ON DELETE CASCADE
+		);
+		CREATE INDEX IF NOT EXISTS idx_roppo_items_group ON roppo_set_items(group_uuid, order_index);
+		CREATE INDEX IF NOT EXISTS idx_roppo_items_set ON roppo_set_items(set_uuid);
+	`); err != nil {
+		return err
+	}
+
 	// Default tag slots. Titles are user-editable from the タグ page.
 	for i := 0; i < 8; i++ {
 		if _, err := s.db.Exec(

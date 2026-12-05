@@ -110,3 +110,34 @@ type SearchHit struct {
 	Row      int    `json:"row"`
 	Snippet  string `json:"snippet"`
 }
+
+// RoppoItem is one law inside a 六法 set. LawID is optional; it is filled
+// when the client resolves the current e-Gov law for a title.
+type RoppoItem struct {
+	UUID     string  `json:"uuid"`
+	LawTitle string  `json:"lawTitle"`
+	LawID    *string `json:"lawId,omitempty"`
+	Order    int     `json:"order"`
+}
+
+type RoppoGroup struct {
+	UUID  string       `json:"uuid"`
+	Title string       `json:"title"`
+	Order int          `json:"order"`
+	Items []*RoppoItem `json:"items"`
+}
+
+// RoppoSet is a named, ordered reading list of laws. Built-in sets are the
+// official 司法試験六法 / 予備試験六法 and are read-only. Custom sets (e.g.
+// マイセレクト六法 or a user-created 税法六法) are editable.
+type RoppoSet struct {
+	UUID      string        `json:"uuid"`
+	Slug      string        `json:"slug,omitempty"`
+	Name      string        `json:"name"`
+	Builtin   bool          `json:"builtin"`
+	ReadOnly  bool          `json:"readOnly"`
+	Order     int           `json:"order"`
+	Groups    []*RoppoGroup `json:"groups"`
+	CreatedAt string        `json:"createdAt"`
+	UpdatedAt string        `json:"updatedAt"`
+}

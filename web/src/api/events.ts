@@ -28,7 +28,8 @@ export type ChangeEvent =
     }
   | { resource: 'bookmarks'; clientId: string | null }
   | { resource: 'tags'; clientId: string | null }
-  | { resource: 'folders'; clientId: string | null };
+  | { resource: 'folders'; clientId: string | null }
+  | { resource: 'roppoSets'; clientId: string | null };
 
 const subscribers = new Set<(e: ChangeEvent) => void>();
 let connectionStarted = false;

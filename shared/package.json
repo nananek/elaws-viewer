@@ -10,7 +10,8 @@
     "./styles": "./src/styles.ts",
     "./anchor": "./src/anchor.ts",
     "./types": "./src/types.ts",
-    "./revision": "./src/revision.ts"
+    "./revision": "./src/revision.ts",
+    "./roppoSets": "./src/roppoSets.ts"
   },
   "scripts": {
     "dev": "echo no-op",

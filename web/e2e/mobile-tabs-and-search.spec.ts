@@ -24,75 +24,26 @@ import {
 // A phone-sized viewport — the environment where both bugs were reported.
 const PHONE = { width: 390, height: 740 };
 
-test.describe('Mobile: law tabs stay reachable (no flex-wrap pile-up)', () => {
-  // Many open tabs with long titles, seeded so the bar must overflow a
-  // narrow viewport. Distinct lawIds so each is its own tab.
+test.describe('Mobile: tab sheet', () => {
   const MANY_TABS = Array.from({ length: 12 }, (_, i) => ({
     lawId: `SEED_LAW_${i}`,
     title: `とても長い法令名のサンプル第${i}号（民法・会社法・刑事訴訟法）`,
   }));
 
-  test.beforeEach(async ({ page }) => {
+  test('the タブ button opens the sheet with all open tabs', async ({ page }) => {
     const state = createMockState();
-    // Seed the server's open-tab list so the store hydrates all of them.
     state.tabs = [...MANY_TABS];
     await installApiMocks(page, state);
-  });
-
-  test('tab bar overflows horizontally on one row instead of stacking rows', async ({ page }) => {
     await page.setViewportSize(PHONE);
-    await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
-    await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
+    await page.goto('/');
 
-    const bar = page.getByTestId('law-tabs');
-    await expect(bar).toBeVisible();
-    // All seeded tabs plus the one we navigated to must render.
-    const tabs = page.locator('[data-tab-law-id]');
-    await expect(tabs).toHaveCount(MANY_TABS.length + 1);
-
-    const metrics = await bar.evaluate((el) => ({
-      clientWidth: el.clientWidth,
-      scrollWidth: el.scrollWidth,
-      clientHeight: el.clientHeight,
-      overflowX: getComputedStyle(el).overflowX,
-    }));
-
-    // Content must overflow the viewport horizontally (the whole point of
-    // a scroll strip). With the old `flex-wrap`, scrollWidth would equal
-    // clientWidth and this would fail — the regression guard.
-    expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
-    // It must be horizontally scrollable.
-    expect(metrics.overflowX).toMatch(/auto|scroll/);
-
-    // The bar must stay a SINGLE row. One row of tabs is well under 60px;
-    // a flex-wrap pile-up of 13 long-titled tabs on a 390px phone would
-    // be many rows tall. Measure against a single tab's height.
-    const tabHeight = (await tabs.first().boundingBox())!.height;
-    expect(metrics.clientHeight).toBeLessThan(tabHeight * 2);
-  });
-
-  test('a tab scrolled off the right edge can be brought into view', async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
-    await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
-
-    const bar = page.getByTestId('law-tabs');
-    const lastTab = page.locator(`[data-tab-law-id="SEED_LAW_${MANY_TABS.length - 1}"]`);
-    await expect(lastTab).toHaveCount(1);
-
-    // Off-screen initially: its left edge is past the bar's right edge.
-    const offscreen = await lastTab.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const parent = el.parentElement!.getBoundingClientRect();
-      return r.left >= parent.right;
-    });
-    expect(offscreen).toBe(true);
-
-    // Scrolling the strip horizontally reveals it (touch swipe / scroll).
-    await bar.evaluate((el) => {
-      el.scrollLeft = el.scrollWidth;
-    });
-    await expect(lastTab).toBeInViewport();
+    await page.getByTestId('law-tabs-button').click();
+    const modal = page.getByTestId('roppo-set-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('[data-tab-law-id]')).toHaveCount(MANY_TABS.length);
+    await expect(
+      modal.locator(`[data-tab-law-id="${MANY_TABS[MANY_TABS.length - 1]!.lawId}"]`),
+    ).toHaveCount(1);
   });
 });
 
@@ -151,50 +102,29 @@ test.describe('Mobile: in-law search reachable via button (no keyboard)', () => 
   });
 });
 
-test.describe('Mobile: tab switcher reachable from the sticky toolbar', () => {
-  // Several filler tabs plus a real, mockable law to switch *to*.
-  const FILLER = Array.from({ length: 6 }, (_, i) => ({
-    lawId: `SEED_LAW_${i}`,
-    title: `長い法令名サンプル第${i}号`,
-  }));
-  const SEED_TABS = [
-    ...FILLER,
-    { lawId: REAL_KAISHA_LAW_ID, title: '会社法' },
-  ];
-
+test.describe('Mobile: tab button reachable from the header', () => {
   test.beforeEach(async ({ page }) => {
     const state = createMockState();
-    state.tabs = [...SEED_TABS];
+    state.tabs = [
+      { lawId: REAL_KAISHA_LAW_ID, title: '会社法' },
+      { lawId: REAL_KENPO_LAW_ID, title: '日本国憲法' },
+    ];
     await installApiMocks(page, state);
   });
 
-  test('after scrolling down, the tab button still switches laws', async ({ page }) => {
+  test('after scrolling, the tab button still switches laws', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
 
-    // Scroll the law content well past the top — this is where the old
-    // top-of-page tab strip scrolled out of reach.
-    const scroller = page.locator('section.flex-1.overflow-y-auto');
-    await scroller.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
-
-    // The toolbar (and its tab button) is sticky, so still on screen.
-    const tabBtn = page.getByTestId('tab-switcher-button');
-    await expect(tabBtn).toBeInViewport();
-    await tabBtn.click();
-
-    const menu = page.getByTestId('tab-switcher-menu');
-    await expect(menu).toBeVisible();
-
-    // Switch to 会社法 by tapping its entry — the law actually loads.
-    await menu
-      .locator(`[data-tab-switcher-law-id="${REAL_KAISHA_LAW_ID}"] a`)
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/law/${REAL_KAISHA_LAW_ID}$`));
-    await expect(menu).toHaveCount(0);
-    await expect(page.locator('[data-anchor="条2/項1"]')).toBeAttached();
+    await page
+      .locator('section.flex-1.overflow-y-auto')
+      .evaluate((el) => { el.scrollTop = 400; });
+    await page.getByTestId('law-tabs-button').click();
+    const modal = page.getByTestId('roppo-set-modal');
+    await expect(modal).toBeVisible();
+    await modal.locator(`[data-tab-law-id="${REAL_KAISHA_LAW_ID}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`/law/${REAL_KAISHA_LAW_ID}`));
   });
 });
 
@@ -220,7 +150,7 @@ test.describe('条文ジャンプ must not scroll the chrome off-screen', () => 
     await page.setViewportSize(PHONE);
     await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
-    await expect(page.getByTestId('law-tabs')).toBeInViewport();
+    await expect(page.getByTestId('law-tabs-button')).toBeInViewport();
 
     // Drive the real numpad: 第99条 → Enter (confirm) → Enter (jump).
     await page.getByTestId('anchor-jump-button').click();
@@ -237,7 +167,7 @@ test.describe('条文ジャンプ must not scroll the chrome off-screen', () => 
     expect(innerTop).toBeGreaterThan(100);
 
     // ...but the chrome stayed put and the window never scrolled.
-    await expect(page.getByTestId('law-tabs')).toBeInViewport();
+    await expect(page.getByTestId('law-tabs-button')).toBeInViewport();
     await expect(page.locator('header')).toBeInViewport();
     const win = await page.evaluate(() => ({
       y: window.scrollY,

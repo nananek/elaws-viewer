@@ -1,0 +1,225 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  buildLawBody, createMockState, installApiMocks,
+} from './fixtures.js';
+
+const PHONE = { width: 390, height: 844 };
+const API = { 'content-type': 'application/json' };
+
+const OFFICIAL_SET = {
+  uuid: 'set-shihou',
+  slug: 'shihou',
+  name: '司法試験六法',
+  builtin: true,
+  readOnly: true,
+  order: 0,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  groups: [
+    {
+      uuid: 'group-constitution',
+      title: '憲法',
+      order: 0,
+      items: [{ uuid: 'item-kenpo', lawTitle: '日本国憲法', order: 0 }],
+    },
+    {
+      uuid: 'group-civil',
+      title: '民法',
+      order: 1,
+      items: [{ uuid: 'item-minpo', lawTitle: '民法', order: 0 }],
+    },
+  ],
+};
+
+const CUSTOM_SET = {
+  uuid: 'set-custom',
+  slug: '',
+  name: 'マイセレクト六法',
+  builtin: false,
+  readOnly: false,
+  order: 1,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  groups: [
+    {
+      uuid: 'group-custom',
+      title: '自分のまとめ',
+      order: 0,
+      items: [{ uuid: 'item-custom', lawTitle: 'テスト法', order: 0 }],
+    },
+  ],
+};
+
+/** Override the default fixtures' single custom set with a richer library. */
+async function installRoppoSets(page: Page): Promise<void> {
+  await page.route('**/api/roppo-sets**', (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    if (method === 'GET') {
+      return route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({ count: 2, sets: [OFFICIAL_SET, CUSTOM_SET] }),
+      });
+    }
+    if (url.pathname.endsWith('/ensure')) {
+      return route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({ count: 2, sets: [OFFICIAL_SET, CUSTOM_SET] }),
+      });
+    }
+    if (method === 'PUT') {
+      return route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({ set: { ...CUSTOM_SET, name: '保存済み' } }),
+      });
+    }
+    if (method === 'POST') {
+      return route.fulfill({
+        status: 201,
+        headers: API,
+        body: JSON.stringify({ set: { ...CUSTOM_SET, uuid: 'set-new', name: '新規セット' } }),
+      });
+    }
+    if (method === 'DELETE') {
+      return route.fulfill({ status: 200, headers: API, body: JSON.stringify({ ok: true }) });
+    }
+    return route.fulfill({ status: 404, headers: API, body: JSON.stringify({ error: 'not found' }) });
+  });
+}
+
+test.describe('File browser — 六法セット', () => {
+  test.beforeEach(async ({ page }) => {
+    await installApiMocks(page, createMockState());
+    await installRoppoSets(page);
+  });
+
+  test('official sets are browsable but expose no edit controls', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('file-browser')).toBeVisible();
+
+    await page.getByTestId('roppo-set-shihou').click();
+
+    const main = page.getByTestId('file-browser-content');
+    await expect(main.getByText('公式セット（読み取り専用）')).toBeVisible();
+    await expect(main.getByRole('button', { name: '編集' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: '新規フォルダ' })).toHaveCount(0);
+    await expect(main.getByRole('button', { name: '法令を追加' })).toHaveCount(0);
+
+    await main.getByRole('button', { name: /憲法/ }).last().click();
+    await expect(main.getByRole('button', { name: /日本国憲法 未取得/ })).toBeVisible();
+  });
+
+  test('custom set can be renamed and receive a new group', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('roppo-set-set-custom').click();
+
+    await page.getByRole('button', { name: '編集' }).click();
+    const modal = page.getByTestId('roppo-set-editor');
+    await expect(modal).toBeVisible();
+
+    await modal.getByLabel('セット名').fill('マイ六法 改');
+    await modal.getByRole('button', { name: 'グループを追加' }).click();
+    await modal.getByLabel('グループ名').last().fill('税法');
+
+    const saved = page.waitForRequest(
+      (r) => r.url().includes('/api/roppo-sets/set-custom') && r.method() === 'PUT',
+    );
+    await modal.getByRole('button', { name: '保存' }).click();
+    const body = (await saved).postDataJSON() as {
+      name: string;
+      groups: Array<{ title: string }>;
+    };
+    expect(body.name).toBe('マイ六法 改');
+    expect(body.groups.map((g) => g.title)).toContain('税法');
+    await expect(modal).toBeHidden();
+  });
+
+  test('search defaults to the current set and can open an e-Gov hit temporarily', async ({ page }) => {
+    await page.route('**/api/laws/search**', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({
+          total_count: 1,
+          count: 1,
+          next_offset: 0,
+          laws: [
+            {
+              law_info: { law_id: 'REMOTE1', law_num: '令和八年法律第一号' },
+              revision_info: {
+                law_title: 'リモート法',
+                law_revision_id: 'REMOTE1_REV',
+                amendment_enforcement_date: '2026-04-01',
+              },
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route('**/api/laws/REMOTE1/download**', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({
+          lawId: 'REMOTE1',
+          lawNum: '令和八年法律第一号',
+          lawTitle: 'リモート法',
+          nodes: 2,
+          uuid: '',
+          temporary: true,
+        }),
+      }),
+    );
+    await page.route('**/api/laws/REMOTE1/body', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({ ...buildLawBody(), lawId: 'REMOTE1', lawTitle: 'リモート法' }),
+      }),
+    );
+
+    await page.goto('/');
+    await page.getByTestId('roppo-set-shihou').click();
+    await page.locator('body').press('?');
+    const modal = page.getByTestId('global-search-modal');
+    await expect(modal).toBeVisible();
+
+    await modal.getByTestId('global-search-input').fill('日本国憲法');
+    await expect(modal.getByTestId('hit-set')).toContainText('日本国憲法');
+    await expect(modal.getByTestId('hit-set')).toContainText('未取得');
+
+    await modal.getByTestId('search-scope-all').click();
+    await modal.getByTestId('global-search-input').fill('リモート');
+    const remoteHit = modal.getByTestId('hit-remote');
+    await expect(remoteHit).toContainText('リモート法');
+
+    const download = page.waitForRequest(
+      (r) => r.url().includes('/api/laws/REMOTE1/download') && r.method() === 'POST',
+    );
+    await modal.getByTestId('hit-remote-temporary').click();
+    expect((await download).url()).toContain('temporary=1');
+    await expect(page).toHaveURL(/\/law\/REMOTE1$/);
+
+    await page.getByTestId('law-tabs-button').click();
+    const tabs = page.getByTestId('roppo-set-modal');
+    await expect(tabs.locator('[data-tab-law-id="REMOTE1"]')).toBeVisible();
+    await expect(tabs.locator('[data-tab-law-id="REMOTE1"]')).toContainText('リモート法');
+  });
+
+  test('mobile sidebar drawer opens, selects a set, and closes', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto('/');
+
+    const sidebar = page.getByTestId('file-browser-sidebar');
+    await expect(sidebar).toHaveAttribute('data-open', '0');
+    await page.getByTestId('file-browser-sidebar-toggle').click();
+    await expect(sidebar).toHaveAttribute('data-open', '1');
+
+    await page.getByTestId('roppo-set-shihou').click();
+    await expect(sidebar).toHaveAttribute('data-open', '0');
+    await expect(page.getByText('公式セット（読み取り専用）')).toBeVisible();
+  });
+});

@@ -13,12 +13,13 @@ import { SearchPage } from './routes/Search.js';
 import { BookmarksPage } from './routes/Bookmarks.js';
 import { TagsPage } from './routes/Tags.js';
 import { SettingsPage } from './routes/Settings.js';
-import { LawTabs } from './components/LawTabs.js';
 import { ShortcutHelp } from './components/ShortcutHelp.js';
 import { UpdateBanner } from './components/UpdateBanner.js';
 import { GlobalLawSearchModal } from './components/GlobalLawSearchModal.js';
 import { AddLawModal } from './components/AddLawModal.js';
+import { RoppoSetModal } from './components/RoppoSetModal.js';
 import { Icon } from './components/Icon.js';
+import { useRoppoBootstrap } from './state/roppo.js';
 
 const NAV = [
   { to: '/', label: '法令一覧', icon: 'book' as const },
@@ -30,7 +31,9 @@ const NAV = [
 
 const rootRoute = createRootRoute({
   component: function RootLayout() {
+    useRoppoBootstrap();
     const [searchOpen, setSearchOpen] = useState(false);
+    const [tabsOpen, setTabsOpen] = useState(false);
     const [addOpen, setAddOpen] = useState<{ initialQuery: string } | null>(null);
 
     // `?` opens the global law-name search modal when no input is focused.
@@ -93,15 +96,26 @@ const rootRoute = createRootRoute({
               <Icon name="search" size={16} />
               <span className="hidden md:inline">検索</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setTabsOpen(true)}
+              className="btn btn-secondary btn-sm shrink-0"
+              title="六法セットのタブ一覧"
+              aria-label="タブ"
+              data-testid="law-tabs-button"
+            >
+              <Icon name="list" size={16} />
+              <span className="hidden md:inline">タブ</span>
+            </button>
           </div>
         </header>
 
-        <LawTabs />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
 
         <ShortcutHelp />
+        <RoppoSetModal open={tabsOpen} onClose={() => setTabsOpen(false)} />
         <GlobalLawSearchModal
           open={searchOpen}
           onClose={() => setSearchOpen(false)}

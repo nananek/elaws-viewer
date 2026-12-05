@@ -201,7 +201,7 @@ test.describe('AddLawModal — 現行最新 default + 他の版 disclosure', () 
   });
 });
 
-test.describe('FolderTree — per-law delete', () => {
+test.describe('File browser — per-law delete', () => {
   const lawFilename = '335AC0000000105_20250601_xxx';
   const lawTitle = '道路交通法';
   const lawNum = '昭和三十五年法律第百五号';
@@ -240,7 +240,7 @@ test.describe('FolderTree — per-law delete', () => {
     });
   });
 
-  test('hover reveals 削除 button, confirmation removes the law from the tree', async ({ page }) => {
+  test('hover reveals 削除 button, confirmation removes the law from the list', async ({ page }) => {
     await page.goto('/');
     const lawRow = page.getByTestId('folder-tree-law').filter({ hasText: lawTitle });
     await expect(lawRow).toBeVisible();

@@ -292,7 +292,7 @@ export async function installApiMocks(
     r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ count: 0, laws: [] }) }),
   );
 
-  // GET /api/folders -> empty (Home page reads this to build the FolderTree)
+  // GET /api/folders -> empty (the file browser reads this for the sidebar)
   await page.route('**/api/folders', (r) =>
     r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ count: 0, folders: [] }) }),
   );
@@ -303,6 +303,36 @@ export async function installApiMocks(
   // visits being remembered) work without each test wiring its own mock.
   // Specs that exercise specific sync edge cases can override the route
   // with page.route after installApiMocks.
+  // 六法セット — keep a custom set present so the bootstrap does not try
+  // to migrate the test library. Official-set views are exercised by their
+  // own specs.
+  const roppoCustom = {
+    uuid: 'roppo-custom', slug: '', name: 'マイセレクト六法',
+    builtin: false, readOnly: false, order: 0, groups: [],
+    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+  };
+  const roppoResponse = { count: 1, sets: [roppoCustom] };
+  await page.route('**/api/roppo-sets**', (r) => {
+    const url = new URL(r.request().url());
+    const method = r.request().method();
+    if (url.pathname.endsWith('/ensure')) {
+      return r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify(roppoResponse) });
+    }
+    if (url.pathname === '/api/roppo-sets' && method === 'GET') {
+      return r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify(roppoResponse) });
+    }
+    if (url.pathname === '/api/roppo-sets' && method === 'POST') {
+      return r.fulfill({ status: 201, headers: apiHeaders, body: JSON.stringify({ set: { ...roppoCustom, uuid: 'roppo-new' } }) });
+    }
+    if (method === 'PUT') {
+      return r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ set: roppoCustom }) });
+    }
+    if (method === 'DELETE') {
+      return r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ ok: true }) });
+    }
+    return r.fulfill({ status: 404, headers: apiHeaders, body: JSON.stringify({ error: 'not found' }) });
+  });
+
   await page.route('**/api/tabs', (r) => {
     const req = r.request();
     if (req.method() === 'PUT') {

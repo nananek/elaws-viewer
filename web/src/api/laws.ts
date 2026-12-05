@@ -20,16 +20,29 @@ export interface DownloadResponse {
   lawTitle: string;
   nodes: number;
   uuid: string;
+  temporary?: boolean;
 }
 
 export function downloadLaw(
   lawId: string,
   revisionId?: string,
+  temporary = false,
 ): Promise<DownloadResponse> {
-  const qs = revisionId ? `?revisionId=${encodeURIComponent(revisionId)}` : '';
+  const params = new URLSearchParams();
+  if (revisionId) params.set('revisionId', revisionId);
+  if (temporary) params.set('temporary', '1');
+  const qs = params.toString() ? `?${params.toString()}` : '';
   return apiPost<DownloadResponse>(
     `/api/laws/${encodeURIComponent(lawId)}/download${qs}`,
   );
+}
+
+/** Cache a law body and open it without adding it to the library. */
+export function openLawTemporarily(
+  lawId: string,
+  revisionId?: string,
+): Promise<DownloadResponse> {
+  return downloadLaw(lawId, revisionId, true);
 }
 
 export function deleteLaw(lawId: string): Promise<void> {
