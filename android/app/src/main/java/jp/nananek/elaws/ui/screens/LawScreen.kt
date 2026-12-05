@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -124,6 +125,7 @@ fun LawScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var bodyView by remember { mutableStateOf<LawBodyView?>(null) }
+    var bodyRendered by remember(lawId) { mutableStateOf(false) }
 
     var pendingHighlight by remember { mutableStateOf<LawSelectionRange?>(null) }
     var tagTargetAnchor by remember { mutableStateOf<String?>(null) }
@@ -139,8 +141,16 @@ fun LawScreen(
     var editingNotesFor by remember { mutableStateOf<SelectionObject?>(null) }
     var notesDraft by remember { mutableStateOf("") }
 
-    LaunchedEffect(initialAnchor, state.body, bodyView) {
-        if (initialAnchor != null && state.body != null) {
+    LaunchedEffect(state.loading) {
+        if (state.loading) bodyRendered = false
+    }
+
+    LaunchedEffect(state.body?.lawId) {
+        bodyRendered = false
+    }
+
+    LaunchedEffect(initialAnchor, state.body, bodyView, bodyRendered) {
+        if (initialAnchor != null && state.body != null && bodyRendered) {
             bodyView?.scrollToAnchor(initialAnchor)
         }
     }
@@ -227,7 +237,7 @@ fun LawScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!state.loading && state.error == null && state.body != null) {
+            if (!state.loading && state.error == null && state.body != null && bodyRendered) {
                 Column(
                     modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
                     horizontalAlignment = Alignment.End,
@@ -252,7 +262,7 @@ fun LawScreen(
         },
     ) { padding ->
         when {
-            state.loading -> LoadingState(Modifier.padding(padding))
+            state.loading -> LoadingState(Modifier.padding(padding), label = "本文を読み込み中…")
             state.error != null -> Column(
                 Modifier
                     .padding(padding)
@@ -280,10 +290,27 @@ fun LawScreen(
                         enforcementDate = body.enforcementDate,
                         revisionStatus = state.revisionStatus,
                     )
-                    AndroidView(
-                        factory = { context ->
-                            LawBodyView(context).also { view ->
-                                bodyView = view
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) {
+                        AndroidView(
+                            factory = { context ->
+                                LawBodyView(context).also { view ->
+                                    bodyView = view
+                                    view.onRendered = { bodyRendered = true }
+                                    view.onSelectionAction = { range, action ->
+                                        when (action) {
+                                            LawSelectionAction.Bookmark -> vm.createBookmark(range)
+                                            LawSelectionAction.Highlight -> pendingHighlight = range
+                                            LawSelectionAction.Tag -> tagTargetAnchor = range.startAnchor
+                                        }
+                                    }
+                                }
+                            },
+                            update = { view ->
+                                view.onRendered = { bodyRendered = true }
                                 view.onSelectionAction = { range, action ->
                                     when (action) {
                                         LawSelectionAction.Bookmark -> vm.createBookmark(range)
@@ -291,22 +318,33 @@ fun LawScreen(
                                         LawSelectionAction.Tag -> tagTargetAnchor = range.startAnchor
                                     }
                                 }
-                            }
-                        },
-                        update = { view ->
-                            view.onSelectionAction = { range, action ->
-                                when (action) {
-                                    LawSelectionAction.Bookmark -> vm.createBookmark(range)
-                                    LawSelectionAction.Highlight -> pendingHighlight = range
-                                    LawSelectionAction.Tag -> tagTargetAnchor = range.startAnchor
+                                view.render(body, state.selections, revealHidden, density)
+                                if (view.isReady) bodyRendered = true
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (!bodyRendered) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(ElawsBg.copy(alpha = 0.96f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    CircularProgressIndicator(
+                                        color = ElawsAccent,
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(
+                                        "本文を整形中…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ElawsMuted,
+                                    )
                                 }
                             }
-                            view.render(body, state.selections, revealHidden, density)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    )
+                        }
+                    }
                 }
             }
         }

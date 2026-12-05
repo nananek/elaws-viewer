@@ -19,11 +19,15 @@ import jp.nananek.elaws.util.LawSelectionRange
 import jp.nananek.elaws.util.RevisionStatus
 import jp.nananek.elaws.util.buildLawDocument
 import jp.nananek.elaws.util.computeRevisionStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class LawUiState(
     val loading: Boolean = true,
@@ -54,27 +58,39 @@ class LawViewModel(
             _state.update { it.copy(loading = true, error = null) }
             try {
                 val body = repository.lawBody(lawId)
-                val selections = repository.selections(lawId)
-                val bookmarks = repository.bookmarks(body.lawNum)
-                val tagsResponse = repository.tags(body.lawNum)
-                val siblings = repository.laws()
-                    .filter { it.lawNum == body.lawNum }
-                    .map { it.filename }
-                val revisionStatus = if (siblings.isNotEmpty()) {
-                    computeRevisionStatus(body.lawId, siblings)
-                } else {
-                    null
+                // 本文の構造化と補助データの取得を並行して進める。本文の
+                // buildLawDocument は数MBの条文で重いので UI スレッドから外す。
+                val loaded = coroutineScope {
+                    val document = async(Dispatchers.Default) { buildLawDocument(body) }
+                    val selections = async { repository.selections(lawId) }
+                    val bookmarks = async { repository.bookmarks(body.lawNum) }
+                    val tagsResponse = async { repository.tags(body.lawNum) }
+                    val siblings = async {
+                        repository.laws()
+                            .filter { it.lawNum == body.lawNum }
+                            .map { it.filename }
+                    }
+                    val documentValue = document.await()
+                    val selectionsValue = selections.await()
+                    val bookmarksValue = bookmarks.await()
+                    val tagsValue = tagsResponse.await()
+                    val siblingsValue = siblings.await()
+                    LawUiState(
+                        loading = false,
+                        body = body,
+                        document = documentValue,
+                        selections = selectionsValue,
+                        bookmarks = bookmarksValue,
+                        tagEntities = tagsValue.tagEntities,
+                        tags = tagsValue.tags.orEmpty(),
+                        revisionStatus = if (siblingsValue.isNotEmpty()) {
+                            computeRevisionStatus(body.lawId, siblingsValue)
+                        } else {
+                            null
+                        },
+                    )
                 }
-                _state.value = LawUiState(
-                    loading = false,
-                    body = body,
-                    document = buildLawDocument(body),
-                    selections = selections,
-                    bookmarks = bookmarks,
-                    tagEntities = tagsResponse.tagEntities,
-                    tags = tagsResponse.tags.orEmpty(),
-                    revisionStatus = revisionStatus,
-                )
+                _state.value = loaded
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = e.message ?: "本文を取得できませんでした") }
             }
