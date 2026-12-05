@@ -347,7 +347,7 @@ export const CUSTOM_SET: RoppoSetDefinition = {
 };
 
 /**
- * 六法の年度版。六法は毎年10月前後に発売されるため、その月を境に
+ * 六法の年度版。試験六法は毎年4月に発売されるため、4月1日を境に
  * 新しい年度版へ切り替える。`sets` の構成は年度内で固定する。
  */
 export interface RoppoSetEdition {
@@ -362,7 +362,7 @@ export const ROPPO_EDITIONS: RoppoSetEdition[] = [
   {
     id: 'reiwa-8',
     label: '令和8年',
-    validFrom: '2025-10-01',
+    validFrom: '2026-04-01',
     sets: [SHIHOU_SET, YOBI_SET],
   },
 ];

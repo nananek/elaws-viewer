@@ -94,11 +94,13 @@ const rootRoute = createRootRoute({
               type="button"
               onClick={() => { setSearchSeed(''); setSearchAllScope(false); setSearchOpen(true); }}
               className="btn btn-secondary btn-sm shrink-0"
-              title="法令名検索 ( ? )"
-              aria-label="法令名検索"
+              title="法令を検索 ( ? )"
+              aria-label="法令を検索"
+              data-testid="global-search-button"
             >
               <Icon name="search" size={16} />
-              <span className="hidden md:inline">検索</span>
+              <span className="sm:hidden">法令検索</span>
+              <span className="hidden sm:inline">法令を検索</span>
             </button>
             <button
               type="button"

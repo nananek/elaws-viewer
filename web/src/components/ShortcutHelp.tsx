@@ -36,8 +36,13 @@ export function ShortcutHelp() {
         setLawLeft(null);
         return;
       }
-      // Align with the text column, not the article's outer box.
-      setLawLeft(lawBody.getBoundingClientRect().left + 16);
+      // Keep the button in the left gutter so it never covers the text
+      // column. Stay clear of the TOC sidebar when the window is too narrow
+      // for a real gutter.
+      const paddingLeft = Number.parseFloat(getComputedStyle(lawBody).paddingLeft) || 0;
+      const textLeft = lawBody.getBoundingClientRect().left + paddingLeft;
+      const contentLeft = lawBody.closest('section')?.getBoundingClientRect().left ?? 0;
+      setLawLeft(Math.max(16, contentLeft + 8, textLeft - 44 - 12));
     };
 
     const attach = () => {

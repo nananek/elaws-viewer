@@ -28,7 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
@@ -91,6 +91,7 @@ import jp.nananek.elaws.ui.components.ElawsTextField
 import jp.nananek.elaws.ui.components.EmptyState
 import jp.nananek.elaws.ui.components.PrimaryButton
 import jp.nananek.elaws.ui.components.SecondaryButton
+import jp.nananek.elaws.ui.components.showBrief
 import jp.nananek.elaws.ui.theme.ElawsAccent
 import jp.nananek.elaws.ui.theme.ElawsAccentSoft
 import jp.nananek.elaws.ui.theme.ElawsBorder
@@ -237,12 +238,30 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(state.message) {
-        val message = state.message
-        if (message != null) {
-            snackbar.showSnackbar(message)
-            roppoViewModel.consumeMessage()
+    // Reopen the set chosen last time. Selecting another set in the tab sheet
+    // also moves the browser to that set.
+    val browseSetId = when (val current = browse) {
+        is Browse.Library -> RoppoViewModel.MY_SELECT_ID
+        is Browse.SetRoot -> current.setId
+        is Browse.SetGroup -> current.setId
+    }
+    LaunchedEffect(state.loading, state.selectedId, browseSetId) {
+        if (state.loading || state.selectedId.isEmpty() || state.selectedId == browseSetId) {
+            return@LaunchedEffect
         }
+        val selected = state.sets.firstOrNull { it.uuid == state.selectedId }
+            ?: return@LaunchedEffect
+        browse = if (selected.uuid == RoppoViewModel.MY_SELECT_ID) {
+            Browse.Library()
+        } else {
+            Browse.SetRoot(selected.uuid)
+        }
+    }
+
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        roppoViewModel.consumeMessage()
+        scope.launch { snackbar.showBrief(message) }
     }
 
     val mySelect = state.sets.firstOrNull { it.uuid == RoppoViewModel.MY_SELECT_ID }
@@ -311,7 +330,7 @@ fun HomeScreen(
             actions = {
                 IconButton(onClick = { grid = !grid }) {
                     Icon(
-                        if (grid) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,
+                        if (grid) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView,
                         contentDescription = if (grid) "リスト表示" else "グリッド表示",
                     )
                 }

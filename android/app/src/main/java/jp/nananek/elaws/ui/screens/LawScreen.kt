@@ -23,18 +23,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.Toc
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FormatColorFill
-import androidx.compose.material.icons.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tab
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -42,7 +43,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,9 +84,11 @@ import jp.nananek.elaws.ui.components.ErrorBanner
 import jp.nananek.elaws.ui.components.LawBodyView
 import jp.nananek.elaws.ui.components.LoadingState
 import jp.nananek.elaws.ui.components.StyleChip
+import jp.nananek.elaws.ui.components.showBrief
 import jp.nananek.elaws.ui.theme.ElawsAccent
 import jp.nananek.elaws.ui.theme.ElawsAccentSoft
 import jp.nananek.elaws.ui.theme.ElawsBg
+import jp.nananek.elaws.ui.theme.ElawsBorder
 import jp.nananek.elaws.ui.theme.ElawsDanger
 import jp.nananek.elaws.ui.theme.ElawsDangerSoft
 import jp.nananek.elaws.ui.theme.ElawsInk
@@ -156,11 +158,9 @@ fun LawScreen(
     }
 
     LaunchedEffect(state.message) {
-        val message = state.message
-        if (message != null) {
-            snackbar.showSnackbar(message)
-            vm.consumeMessage()
-        }
+        val message = state.message ?: return@LaunchedEffect
+        vm.consumeMessage()
+        scope.launch { snackbar.showBrief(message) }
     }
 
     LaunchedEffect(editingNotesFor) {
@@ -183,10 +183,10 @@ fun LawScreen(
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = onOpenTabs) {
-                        Icon(Icons.AutoMirrored.Outlined.List, contentDescription = "タブ")
+                        Icon(Icons.Outlined.Tab, contentDescription = "タブ")
                     }
                     IconButton(onClick = { showToc = true }) {
-                        Icon(Icons.Outlined.FormatListBulleted, contentDescription = "目次")
+                        Icon(Icons.AutoMirrored.Outlined.Toc, contentDescription = "目次")
                     }
                     val hasHidden = state.selections.any { it.style == 104 && !it.isDeleted }
                     if (hasHidden) {
@@ -238,25 +238,42 @@ fun LawScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (!state.loading && state.error == null && state.body != null && bodyRendered) {
-                Column(
+                Row(
                     modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ExtendedFloatingActionButton(
-                        onClick = { showJump = true },
-                        containerColor = ElawsAccent,
-                        contentColor = Color.White,
-                        icon = { Icon(Icons.Outlined.Dialpad, contentDescription = null) },
-                        text = { Text("条文ジャンプ") },
-                    )
-                    ExtendedFloatingActionButton(
+                    Surface(
                         onClick = { showSearch = true },
-                        containerColor = ElawsSurface,
+                        modifier = Modifier.size(52.dp),
+                        shape = CircleShape,
+                        color = ElawsSurface,
                         contentColor = ElawsInk,
-                        icon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        text = { Text("検索") },
-                    )
+                        border = BorderStroke(1.dp, ElawsBorder),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Search,
+                                contentDescription = "法令内検索",
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { showJump = true },
+                        modifier = Modifier.size(52.dp),
+                        shape = CircleShape,
+                        color = ElawsAccent,
+                        contentColor = Color.White,
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Dialpad,
+                                contentDescription = "条文ジャンプ",
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -652,10 +669,10 @@ fun LawScreen(
             onJump = { anchor ->
                 showJump = false
                 bodyView?.scrollToAnchor(anchor)
-                scope.launch { snackbar.showSnackbar(anchorLabel(anchor)) }
+                scope.launch { snackbar.showBrief(anchorLabel(anchor)) }
             },
             onNotFound = {
-                scope.launch { snackbar.showSnackbar("その条文は見つかりませんでした") }
+                scope.launch { snackbar.showBrief("その条文は見つかりませんでした") }
             },
         )
     }

@@ -14,7 +14,7 @@ import { Modal } from './Modal.js';
 type FieldKey = 'article' | 'of' | 'paragraph' | 'item';
 const FIELD_LABEL: Record<FieldKey, string> = {
   article: '条',
-  of: 'の',
+  of: '枝',
   paragraph: '項',
   item: '号',
 };
@@ -46,9 +46,9 @@ interface Props {
 /**
  * 条文番号ジャンプ。
  *
- * 「条」「の」「項」「号」のボタンで入力する欄を選ぶ。押せる欄は黒、
+ * 「条」「枝」「項」「号」のボタンで入力する欄を選ぶ。押せる欄は黒、
  * 押せない欄はグレーで表示する。`899条2項` と `899条の2 2項` の
- * どちらも、項を直接選ぶか「の」を選ぶかで入力できる。
+ * どちらも、項を直接選ぶか「枝」を選ぶかで入力できる。
  */
 export function AnchorJumpModal({ body, onClose, onJump }: Props) {
   const index = useMemo(() => buildLawIndex(body), [body]);
@@ -221,6 +221,7 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
                 type="button"
                 disabled={!enabled}
                 aria-pressed={selected}
+                title={field === 'of' ? '条の枝番（の）' : undefined}
                 onClick={() => selectField(field)}
                 data-testid={`field-btn-${field}`}
                 className={`min-h-11 rounded-md border text-sm font-semibold ${

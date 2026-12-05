@@ -112,6 +112,28 @@ test.describe('File browser — 六法セット', () => {
     await expect(main.getByRole('button', { name: /日本国憲法 未取得/ })).toBeVisible();
   });
 
+  test('last selected set is restored after reload', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('roppo-set-shihou').click();
+    const main = page.getByTestId('file-browser-content');
+    await expect(main.getByText('公式セット（読み取り専用）')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId('file-browser')).toBeVisible();
+    await expect(page.getByTestId('file-browser-content').getByText('公式セット（読み取り専用）'))
+      .toBeVisible();
+  });
+
+  test('choosing a set in the tab sheet switches the file browser', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('law-tabs-button').click();
+    const tabs = page.getByTestId('roppo-set-modal');
+    await expect(tabs).toBeVisible();
+    await tabs.getByTestId('roppo-tab-set-set-custom').click();
+    await page.locator('body').press('Escape');
+    await expect(page.getByTestId('file-browser-content')).toContainText('自分のまとめ');
+  });
+
   test('custom set can be renamed and receive a new group', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('roppo-set-set-custom').click();

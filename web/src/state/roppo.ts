@@ -174,10 +174,14 @@ export function useRoppoLibrary(): RoppoLibrary {
   const selectSet = useRoppoSelection((s) => s.select);
 
   useEffect(() => {
+    // Wait for a successful server response before deciding that the stored id
+    // is stale. Otherwise the first render (my-select only), or a temporary
+    // network error, would overwrite the saved choice.
+    if (!setsQuery.isSuccess) return;
     if (sets.length === 0) return;
     if (sets.some((set) => set.uuid === selectedId)) return;
     selectSet(MY_SELECT_ID);
-  }, [sets, selectedId, selectSet]);
+  }, [sets, selectedId, selectSet, setsQuery.isSuccess]);
 
   return {
     sets,

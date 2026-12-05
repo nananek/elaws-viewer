@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DownloadedLaw } from '@elaws/shared/types';
@@ -91,6 +91,19 @@ export function FileBrowser() {
   const [editingSet, setEditingSet] = useState<RoppoSet | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const recent = useRecentLaw();
+  const browseSetId = browse.kind === 'library' ? MY_SELECT_ID : browse.setId;
+
+  // Restore the set chosen last time and follow the tab sheet's set switcher.
+  useEffect(() => {
+    if (lib.isLoading || !lib.selectedId || lib.selectedId === browseSetId) return;
+    const selected = lib.sets.find((set) => set.uuid === lib.selectedId);
+    if (!selected) return;
+    if (selected.uuid === MY_SELECT_ID) {
+      setBrowse({ kind: 'library', folderUuid: null });
+    } else {
+      setBrowse({ kind: 'set', setId: selected.uuid, groupUuid: null });
+    }
+  }, [browseSetId, lib.isLoading, lib.selectedId, lib.sets]);
 
   const createFolderMut = useMutation({
     mutationFn: (input: { title: string; parentUuid: string | null }) => createFolderApi(input),
@@ -216,7 +229,7 @@ export function FileBrowser() {
         />
       )}
       <aside
-        className={`absolute inset-y-0 left-0 z-30 flex w-72 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface p-3 shadow-lg transition-transform md:static md:z-auto md:w-64 md:translate-x-0 md:shadow-none ${
+        className={`absolute inset-y-0 left-0 z-30 flex w-72 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface p-3 transition-transform md:static md:z-auto md:w-64 md:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         data-testid="file-browser-sidebar"
