@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import jp.nananek.elaws.ui.theme.ElawsAccent
+import jp.nananek.elaws.ui.theme.ElawsAccentSoft
 import jp.nananek.elaws.ui.theme.ElawsBorder
 import jp.nananek.elaws.ui.theme.ElawsInk
 import jp.nananek.elaws.ui.theme.ElawsMuted
@@ -55,9 +55,9 @@ private enum class JumpField(val label: String) {
 /**
  * 条文番号のテンキー。
  *
- * 数字を入力したあと、右側の「次へ」を押すと の → 項 → 号 の順に進む。
- * ボタンには次に進む先（「の」「項」「号」）を表示するので、`+` と `.` の
- * どちらを押すか迷わない。条文の構造に応じて不要な欄は自動で飛ばす。
+ * 「条」「の」「項」「号」のボタンで入力する欄を明示的に選ぶ。押せる欄は
+ * 黒、押せない欄はグレーで表示する。`899条2項` と `899条の2 2項` の
+ * どちらも、条のあと「項」を直接選ぶか「の」を選ぶかで入力できる。
  */
 @Composable
 fun AnchorJumpDialog(
@@ -101,12 +101,11 @@ fun AnchorJumpDialog(
         }
     }
 
-    fun hasMultipleParagraphs(): Boolean {
+    fun hasParagraphs(): Boolean {
         val key = articleKey() ?: return false
         val prefix = Regex.escape("条$key/項")
         return documentAnchors.any { anchor ->
-            val match = Regex("""^${prefix}(\d+)$""").find(anchor) ?: return@any false
-            (match.groupValues[1].toIntOrNull() ?: 0) > 1
+            Regex("""^${prefix}\d+$""").containsMatchIn(anchor)
         }
     }
 
@@ -114,20 +113,6 @@ fun AnchorJumpDialog(
         val key = articleKey() ?: return false
         val p = paragraph.toIntOrNull() ?: return false
         return documentAnchors.any { it.startsWith("条$key/項$p/号") }
-    }
-
-    fun nextField(from: JumpField): JumpField? {
-        if (article.toIntOrNull() == null) return null
-        return when (from) {
-            JumpField.Article -> when {
-                hasSubArticle() -> JumpField.Of
-                hasMultipleParagraphs() -> JumpField.Paragraph
-                else -> null
-            }
-            JumpField.Of -> if (hasMultipleParagraphs()) JumpField.Paragraph else null
-            JumpField.Paragraph -> if (hasItems()) JumpField.Item else null
-            JumpField.Item -> null
-        }
     }
 
     fun appendDigit(digit: String) {
@@ -139,19 +124,7 @@ fun AnchorJumpDialog(
         val current = value(active)
         if (current.isNotEmpty()) {
             setValue(active, current.dropLast(1))
-            return
         }
-        active = when (active) {
-            JumpField.Article -> JumpField.Article
-            JumpField.Of -> JumpField.Article
-            JumpField.Paragraph -> JumpField.Of
-            JumpField.Item -> JumpField.Paragraph
-        }
-    }
-
-    fun advance() {
-        if (value(active).isEmpty()) return
-        nextField(active)?.let { active = it }
     }
 
     fun submit() {
@@ -174,9 +147,10 @@ fun AnchorJumpDialog(
         candidates.firstOrNull { it in documentAnchors }?.let(onJump) ?: onNotFound()
     }
 
-    val next = nextField(active)
-    val nextLabel = next?.label
-    val advanceEnabled = next != null && value(active).isNotEmpty()
+    val hasArticle = article.toIntOrNull() != null
+    val ofEnabled = hasArticle && hasSubArticle()
+    val paragraphEnabled = hasArticle && hasParagraphs()
+    val itemEnabled = hasArticle && paragraph.toIntOrNull() != null && hasItems()
     val moveEnabled = article.isNotEmpty()
 
     Dialog(
@@ -186,7 +160,7 @@ fun AnchorJumpDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(20.dp),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
@@ -205,7 +179,7 @@ fun AnchorJumpDialog(
                             modifier = Modifier.weight(1f),
                         )
                         KeyButton(
-                            modifier = Modifier.width(44.dp),
+                            modifier = Modifier.widthIn(min = 44.dp),
                             onClick = onDismiss,
                         ) {
                             Icon(
@@ -226,83 +200,117 @@ fun AnchorJumpDialog(
                     Spacer(Modifier.height(12.dp))
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(
+                        JumpFieldButton(
+                            label = JumpField.Article.label,
+                            enabled = true,
+                            selected = active == JumpField.Article,
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DigitKey("7", Modifier.weight(1f)) { appendDigit("7") }
-                                DigitKey("8", Modifier.weight(1f)) { appendDigit("8") }
-                                DigitKey("9", Modifier.weight(1f)) { appendDigit("9") }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DigitKey("4", Modifier.weight(1f)) { appendDigit("4") }
-                                DigitKey("5", Modifier.weight(1f)) { appendDigit("5") }
-                                DigitKey("6", Modifier.weight(1f)) { appendDigit("6") }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DigitKey("1", Modifier.weight(1f)) { appendDigit("1") }
-                                DigitKey("2", Modifier.weight(1f)) { appendDigit("2") }
-                                DigitKey("3", Modifier.weight(1f)) { appendDigit("3") }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DigitKey("0", Modifier.weight(2f)) { appendDigit("0") }
-                                KeyButton(modifier = Modifier.weight(1f), onClick = ::backspace) {
-                                    Icon(
-                                        Icons.Outlined.Backspace,
-                                        contentDescription = "一文字削除",
-                                        modifier = Modifier.padding(12.dp),
-                                    )
-                                }
-                            }
+                            onClick = { active = JumpField.Article },
+                        )
+                        JumpFieldButton(
+                            label = JumpField.Of.label,
+                            enabled = ofEnabled,
+                            selected = active == JumpField.Of,
+                            modifier = Modifier.weight(1f),
+                            onClick = { active = JumpField.Of },
+                        )
+                        JumpFieldButton(
+                            label = JumpField.Paragraph.label,
+                            enabled = paragraphEnabled,
+                            selected = active == JumpField.Paragraph,
+                            modifier = Modifier.weight(1f),
+                            onClick = { active = JumpField.Paragraph },
+                        )
+                        JumpFieldButton(
+                            label = JumpField.Item.label,
+                            enabled = itemEnabled,
+                            selected = active == JumpField.Item,
+                            modifier = Modifier.weight(1f),
+                            onClick = { active = JumpField.Item },
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DigitKey("7", Modifier.weight(1f)) { appendDigit("7") }
+                        DigitKey("8", Modifier.weight(1f)) { appendDigit("8") }
+                        DigitKey("9", Modifier.weight(1f)) { appendDigit("9") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DigitKey("4", Modifier.weight(1f)) { appendDigit("4") }
+                        DigitKey("5", Modifier.weight(1f)) { appendDigit("5") }
+                        DigitKey("6", Modifier.weight(1f)) { appendDigit("6") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DigitKey("1", Modifier.weight(1f)) { appendDigit("1") }
+                        DigitKey("2", Modifier.weight(1f)) { appendDigit("2") }
+                        DigitKey("3", Modifier.weight(1f)) { appendDigit("3") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DigitKey("0", Modifier.weight(2f)) { appendDigit("0") }
+                        KeyButton(modifier = Modifier.weight(1f), onClick = ::backspace) {
+                            Icon(
+                                Icons.Outlined.Backspace,
+                                contentDescription = "一文字削除",
+                                modifier = Modifier.padding(12.dp),
+                            )
                         }
-                        Column(
-                            modifier = Modifier.width(100.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            KeyButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                height = 112.dp,
-                                enabled = advanceEnabled,
-                                onClick = ::advance,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        "次へ",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (advanceEnabled) ElawsMuted else ElawsMuted.copy(alpha = 0.4f),
-                                    )
-                                    Text(
-                                        nextLabel ?: "—",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (advanceEnabled) ElawsAccent else ElawsMuted.copy(alpha = 0.4f),
-                                    )
-                                }
-                            }
-                            KeyButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                height = 112.dp,
-                                enabled = moveEnabled,
-                                emphasis = true,
-                                onClick = ::submit,
-                            ) {
-                                Text(
-                                    "移動",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (moveEnabled) Color.White else Color.White.copy(alpha = 0.6f),
-                                )
-                            }
-                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    KeyButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = moveEnabled,
+                        emphasis = true,
+                        height = 48.dp,
+                        onClick = ::submit,
+                    ) {
+                        Text(
+                            "移動",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (moveEnabled) Color.White else Color.White.copy(alpha = 0.6f),
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "数字を入れて「次へ」を押すと、の・項・号に進みます。",
+                        "「条」「の」「項」「号」で入力する欄を選べます。",
                         style = MaterialTheme.typography.bodySmall,
                         color = ElawsMuted,
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun JumpFieldButton(
+    label: String,
+    enabled: Boolean,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = modifier
+            .height(44.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) ElawsAccentSoft else ElawsSurface,
+        border = BorderStroke(
+            1.dp,
+            if (selected) ElawsAccent else ElawsBorder,
+        ),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                color = if (enabled) ElawsInk else ElawsMuted.copy(alpha = 0.45f),
+            )
         }
     }
 }
