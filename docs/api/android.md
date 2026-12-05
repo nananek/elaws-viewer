@@ -137,7 +137,7 @@ Authorization: Bearer <token>
 }
 ```
 
-`style` の色マッピングは [`CLAUDE.md`](../../CLAUDE.md) の表と同じです。
+`style` の色マッピングは [`AGENTS.md`](../../AGENTS.md) の表と同じです。
 
 ### ブックマーク
 
