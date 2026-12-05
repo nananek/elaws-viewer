@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DownloadedLaw } from '@elaws/shared/types';
+import { computeRevisionStatus, REVISION_STATUS_LABEL, type RevisionStatus } from '@elaws/shared/revision';
 import type { RoppoGroup, RoppoSet } from '../api/roppoSets.js';
 import {
   type Folder,
@@ -14,7 +15,7 @@ import { deleteLaw, downloadLaw } from '../api/laws.js';
 import { createRoppoSet } from '../api/roppoSets.js';
 import { RoppoSetEditor } from './RoppoSetEditor.js';
 import { clearRecentLaw, useRecentLaw } from '../state/recent.js';
-import { findDownloadedLaw, normalizeRoppoSet, resolveLawId, useLawOpener, useRoppoLibrary } from '../state/roppo.js';
+import { MY_SELECT_ID, MY_SELECT_NAME, findDownloadedLaw, normalizeRoppoSet, resolveLawId, useLawOpener, useRoppoLibrary } from '../state/roppo.js';
 import { AddLawModal } from './AddLawModal.js';
 import { Icon } from './Icon.js';
 
@@ -53,6 +54,23 @@ function ancestors(folders: Folder[], folder: Folder | null): Folder[] {
 
 function setItemStatus(law: DownloadedLaw | undefined): string {
   return law ? '取得済み' : '未取得';
+}
+
+function revisionStatus(law: DownloadedLaw | undefined, laws: DownloadedLaw[]): RevisionStatus | null {
+  if (!law) return null;
+  const siblings = laws.filter((l) => l.lawNum === law.lawNum).map((l) => l.filename);
+  return computeRevisionStatus(law.filename, siblings);
+}
+
+function RevisionBadge({ status }: { status: RevisionStatus | null }) {
+  if (!status) return null;
+  const cls =
+    status === 'current' ? 'badge-accent' : status === 'past' ? 'badge-muted' : 'badge-warning';
+  return (
+    <span className={`badge ${cls}`} data-revision-status={status}>
+      {REVISION_STATUS_LABEL[status]}
+    </span>
+  );
 }
 
 export function FileBrowser() {
@@ -119,18 +137,28 @@ export function FileBrowser() {
   function openSet(set: RoppoSet) {
     lib.selectSet(set.uuid);
     setExpandedSets((prev) => new Set(prev).add(set.uuid));
-    setBrowse({ kind: 'set', setId: set.uuid, groupUuid: null });
+    if (set.uuid === MY_SELECT_ID) {
+      setBrowse({ kind: 'library', folderUuid: null });
+    } else {
+      setBrowse({ kind: 'set', setId: set.uuid, groupUuid: null });
+    }
     setQuery('');
     setSidebarOpen(false);
   }
 
   function openGroup(set: RoppoSet, group: RoppoGroup | null) {
-    setBrowse({ kind: 'set', setId: set.uuid, groupUuid: group?.uuid ?? null });
+    lib.selectSet(set.uuid);
+    if (set.uuid === MY_SELECT_ID) {
+      setBrowse({ kind: 'library', folderUuid: group?.uuid ?? null });
+    } else {
+      setBrowse({ kind: 'set', setId: set.uuid, groupUuid: group?.uuid ?? null });
+    }
     setQuery('');
     setSidebarOpen(false);
   }
 
   function openLibrary(folderUuid: string | null) {
+    lib.selectSet(MY_SELECT_ID);
     setBrowse({ kind: 'library', folderUuid });
     setQuery('');
     setSidebarOpen(false);
@@ -216,17 +244,25 @@ export function FileBrowser() {
         </div>
         <div className="space-y-0.5">
           {lib.sets.map((set) => {
-            const active = browse.kind === 'set' && browse.setId === set.uuid;
+            const active = browse.kind === 'library'
+              ? set.uuid === MY_SELECT_ID
+              : browse.kind === 'set' && browse.setId === set.uuid;
             const expanded = expandedSets.has(set.uuid) || active;
             return (
               <div key={set.uuid}>
                 <button
                   type="button"
-                  onClick={() => (active ? setExpandedSets((p) => {
-                    const n = new Set(p);
-                    if (n.has(set.uuid)) n.delete(set.uuid); else n.add(set.uuid);
-                    return n;
-                  }) : openSet(set))}
+                  onClick={() => {
+                    if (active && set.uuid !== MY_SELECT_ID) {
+                      setExpandedSets((p) => {
+                        const n = new Set(p);
+                        if (n.has(set.uuid)) n.delete(set.uuid); else n.add(set.uuid);
+                        return n;
+                      });
+                    } else {
+                      openSet(set);
+                    }
+                  }}
                   className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm ${
                     active ? 'bg-accent-soft font-semibold text-accent-strong' : 'text-ink hover:bg-surface-muted'
                   }`}
@@ -260,38 +296,6 @@ export function FileBrowser() {
           })}
         </div>
 
-        <div className="mt-5 px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted">ライブラリ</div>
-        <button
-          type="button"
-          onClick={() => openLibrary(null)}
-          onDragOver={(e) => {
-            if (!e.dataTransfer.types.includes('application/x-law-filename')) return;
-            e.preventDefault();
-            setDropPath(ROOT_PATH);
-          }}
-          onDragLeave={() => { if (dropPath === ROOT_PATH) setDropPath(null); }}
-          onDrop={(e) => onDropLaw(ROOT_PATH, e)}
-          className={`flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm ${
-            dropPath === ROOT_PATH
-              ? 'bg-accent-soft outline outline-1 outline-accent/40'
-              : browse.kind === 'library' && !browse.folderUuid
-                ? 'bg-accent-soft font-semibold text-accent-strong'
-                : 'text-ink hover:bg-surface-muted'
-          }`}
-        >
-          <Icon name="home" size={16} />
-          すべての法令
-        </button>
-        <FolderSidebar
-          folders={lib.folders}
-          parentUuid={null}
-          depth={0}
-          selectedUuid={browse.kind === 'library' ? browse.folderUuid : null}
-          onOpen={openLibrary}
-          onDropLaw={onDropLaw}
-          dropPath={dropPath}
-          onHoverPath={setDropPath}
-        />
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden" data-testid="file-browser-content">
@@ -415,21 +419,28 @@ export function FileBrowser() {
               {selectedGroup.items
                 .filter((item) => !query.trim() || item.lawTitle.toLowerCase().includes(query.trim().toLowerCase()))
                 .map((item) => {
-                  const law = findDownloadedLaw(lib.laws, item.lawTitle);
+                  const law = item.lawId
+                    ? lib.laws.find((l) => l.filename === item.lawId) ??
+                      findDownloadedLaw(lib.laws, item.lawTitle)
+                    : findDownloadedLaw(lib.laws, item.lawTitle);
+                  const status = revisionStatus(law, lib.laws);
                   return (
                     <div key={item.uuid} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-surface-muted">
                       <Icon name="book" size={16} className="shrink-0 text-accent" />
                       <button
                         type="button"
-                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId).catch((e) => alert(String(e)))}
+                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId, selectedSet.readOnly).catch((e) => alert(String(e)))}
                         className="min-w-0 flex-1 text-left"
                       >
                         <span className="block truncate font-medium text-ink">{item.lawTitle}</span>
-                        <span className="text-sm text-muted">{setItemStatus(law)}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+                          {setItemStatus(law)}
+                          <RevisionBadge status={status} />
+                        </span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId).catch((e) => alert(String(e)))}
+                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId, selectedSet.readOnly).catch((e) => alert(String(e)))}
                         className="btn btn-ghost btn-sm"
                       >
                         {law ? '開く' : '取得して開く'}
@@ -519,7 +530,10 @@ export function FileBrowser() {
                     className="min-w-0 flex-1 rounded-md py-1 text-left"
                   >
                     <span className="block truncate font-medium text-ink">{law.lawTitle}</span>
-                    <span className="text-sm text-muted">{law.lawNum}</span>
+                    <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+                      {law.lawNum}
+                      <RevisionBadge status={revisionStatus(law, lib.laws)} />
+                    </span>
                   </Link>
                   <button
                     type="button"
@@ -581,49 +595,6 @@ function SetGroups({ set, laws, onOpen }: { set: RoppoSet; laws: DownloadedLaw[]
   );
 }
 
-function FolderSidebar({
-  folders, parentUuid, depth, selectedUuid, onOpen, onDropLaw, dropPath, onHoverPath,
-}: {
-  folders: Folder[]; parentUuid: string | null; depth: number; selectedUuid: string | null;
-  onOpen: (uuid: string) => void;
-  onDropLaw: (path: string, e: React.DragEvent) => void;
-  dropPath: string | null;
-  onHoverPath: (path: string | null) => void;
-}) {
-  const children = childFolders(folders, parentUuid);
-  if (children.length === 0) return null;
-  return (
-    <div className={depth > 0 ? 'ml-3 border-l border-border pl-1' : ''}>
-      {children.map((folder) => (
-        <div key={folder.uuid}>
-          <button
-            type="button"
-            onClick={() => onOpen(folder.uuid)}
-            onDragOver={(e) => {
-              if (!e.dataTransfer.types.includes('application/x-law-filename')) return;
-              e.preventDefault();
-              onHoverPath(folder.path);
-            }}
-            onDragLeave={() => onHoverPath(null)}
-            onDrop={(e) => onDropLaw(folder.path, e)}
-            className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm ${
-              dropPath === folder.path
-                ? 'bg-accent-soft text-accent-strong outline outline-1 outline-accent/40'
-                : selectedUuid === folder.uuid
-                  ? 'bg-accent-soft text-accent-strong'
-                  : 'text-muted hover:bg-surface-muted hover:text-ink'
-            }`}
-          >
-            <Icon name="folder" size={14} />
-            <span className="truncate">{folder.title}</span>
-          </button>
-          <FolderSidebar folders={folders} parentUuid={folder.uuid} depth={depth + 1} selectedUuid={selectedUuid} onOpen={onOpen} onDropLaw={onDropLaw} dropPath={dropPath} onHoverPath={onHoverPath} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Breadcrumb({
   browse, set, group, folder, folders, onOpenSet, onOpenGroup, onOpenFolder,
 }: {
@@ -641,7 +612,7 @@ function Breadcrumb({
   const trail = ancestors(folders, folder);
   return (
     <div className="flex min-w-0 items-center gap-1 text-sm">
-      <button type="button" onClick={() => onOpenFolder(null)} className="font-semibold text-ink hover:underline">ライブラリ</button>
+      <button type="button" onClick={() => onOpenFolder(null)} className="font-semibold text-ink hover:underline">{MY_SELECT_NAME}</button>
       {trail.map((f) => (
         <span key={f.uuid} className="flex min-w-0 items-center gap-1">
           <span className="text-muted">/</span>

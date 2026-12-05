@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { computeRevisionStatus, REVISION_STATUS_LABEL, type RevisionStatus } from '@elaws/shared/revision';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RoppoSet } from '../api/roppoSets.js';
 import { deleteRoppoSet, replaceRoppoSet } from '../api/roppoSets.js';
 import { useRoppoLibrary } from '../state/roppo.js';
+import type { DownloadedLaw } from '@elaws/shared/types';
 import { Icon } from './Icon.js';
 import { Modal } from './Modal.js';
 
@@ -17,6 +19,21 @@ interface EditGroup {
   uuid: string;
   title: string;
   items: Array<{ uuid: string; lawTitle: string; lawId?: string }>;
+}
+
+function latestRevision(laws: DownloadedLaw[], title: string): DownloadedLaw | undefined {
+  const matches = laws.filter((law) => law.lawTitle === title);
+  if (matches.length <= 1) return matches[0];
+  const siblings = matches.map((law) => law.filename);
+  return matches.find(
+    (law) => computeRevisionStatus(law.filename, siblings) === 'current',
+  ) ?? matches[0];
+}
+
+function RevisionBadge({ status }: { status: RevisionStatus }) {
+  const cls =
+    status === 'current' ? 'badge-accent' : status === 'past' ? 'badge-muted' : 'badge-warning';
+  return <span className={`badge ${cls}`}>{REVISION_STATUS_LABEL[status]}</span>;
 }
 
 export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
@@ -52,21 +69,27 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
     setGroups((prev) => prev.filter((g) => g.uuid !== uuid));
   }
 
-  function addLaw(group: EditGroup) {
-    const title = (drafts[group.uuid] ?? '').trim();
+  function addItem(group: EditGroup, lawTitle: string, lawId?: string) {
+    const title = lawTitle.trim();
     if (!title) return;
-    const law = lib.laws.find((l) => l.lawTitle === title);
     updateGroup(group.uuid, {
       items: [
         ...group.items,
         {
           uuid: `new-${Date.now()}-${group.items.length}`,
           lawTitle: title,
-          lawId: law?.filename,
+          lawId,
         },
       ],
     });
     setDrafts((prev) => ({ ...prev, [group.uuid]: '' }));
+  }
+
+  function addLaw(group: EditGroup) {
+    const title = (drafts[group.uuid] ?? '').trim();
+    if (!title) return;
+    const law = latestRevision(lib.laws, title);
+    addItem(group, law?.lawTitle ?? title, law?.filename);
   }
 
   async function remove() {
@@ -137,6 +160,18 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
                 <li key={item.uuid} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-surface-muted">
                   <Icon name="book" size={14} className="text-accent" />
                   <span className="min-w-0 flex-1 truncate text-ink">{item.lawTitle}</span>
+                  {item.lawId && (() => {
+                    const law = lib.laws.find((l) => l.filename === item.lawId);
+                    if (!law) return null;
+                    const siblings = lib.laws
+                      .filter((l) => l.lawNum === law.lawNum)
+                      .map((l) => l.filename);
+                    return (
+                      <RevisionBadge
+                        status={computeRevisionStatus(law.filename, siblings)}
+                      />
+                    );
+                  })()}
                   <button
                     type="button"
                     onClick={() => updateGroup(group.uuid, { items: group.items.filter((i) => i.uuid !== item.uuid) })}
@@ -164,9 +199,43 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
               </datalist>
               <button type="submit" className="btn btn-secondary btn-sm">追加</button>
             </form>
-            {drafts[group.uuid] && !libraryTitles.has((drafts[group.uuid] ?? '').trim()) && (
-              <p className="mt-1 text-xs text-muted">ライブラリに無い法令は、開くときに e-Gov から取得します。</p>
-            )}
+            {(() => {
+              const draft = (drafts[group.uuid] ?? '').trim();
+              if (!draft) return null;
+              const matches = lib.laws
+                .filter((law) => law.lawTitle.includes(draft))
+                .slice(0, 8);
+              if (matches.length === 0) {
+                return (
+                  <p className="mt-1 text-xs text-muted">
+                    ライブラリに無い法令は、開くときに e-Gov から取得します。
+                  </p>
+                );
+              }
+              return (
+                <ul className="mt-1 space-y-0.5">
+                  {matches.map((law) => {
+                    const siblings = lib.laws
+                      .filter((l) => l.lawNum === law.lawNum)
+                      .map((l) => l.filename);
+                    return (
+                      <li key={law.filename}>
+                        <button
+                          type="button"
+                          onClick={() => addItem(group, law.lawTitle, law.filename)}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-surface-muted"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-ink">{law.lawTitle}</span>
+                          <RevisionBadge
+                            status={computeRevisionStatus(law.filename, siblings)}
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              );
+            })()}
           </section>
         ))}
 

@@ -301,7 +301,7 @@ fun LawNameSearchDialog(
                                 busy = state.busyTitle == hit.title,
                                 onOpen = {
                                     when (hit) {
-                                        is LawNameHit.SetItem -> roppoViewModel.openItem(hit.title, hit.lawId) {
+                                        is LawNameHit.SetItem -> roppoViewModel.openItem(hit.title, hit.lawId, latest = state.selectedSet?.readOnly == true) {
                                             onOpenLaw(it)
                                             onDismiss()
                                         }

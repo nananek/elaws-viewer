@@ -346,7 +346,37 @@ export const CUSTOM_SET: RoppoSetDefinition = {
   categories: [cat('custom', 'マイセレクト', [])],
 };
 
-export const BUILTIN_SETS: RoppoSetDefinition[] = [SHIHOU_SET, YOBI_SET];
+/**
+ * 六法の年度版。六法は毎年10月前後に発売されるため、その月を境に
+ * 新しい年度版へ切り替える。`sets` の構成は年度内で固定する。
+ */
+export interface RoppoSetEdition {
+  id: string;
+  label: string;
+  /** この年度版が有効になる日 (YYYY-MM-DD)。 */
+  validFrom: string;
+  sets: RoppoSetDefinition[];
+}
+
+export const ROPPO_EDITIONS: RoppoSetEdition[] = [
+  {
+    id: 'reiwa-8',
+    label: '令和8年',
+    validFrom: '2025-10-01',
+    sets: [SHIHOU_SET, YOBI_SET],
+  },
+];
+
+/** 現在日時で有効な年度版を返す。未公開の版しかなければ最新を使う。 */
+export function activeRoppoEdition(now: Date = new Date()): RoppoSetEdition {
+  const ymd = now.toISOString().slice(0, 10);
+  const published = ROPPO_EDITIONS
+    .filter((edition) => edition.validFrom <= ymd)
+    .sort((a, b) => b.validFrom.localeCompare(a.validFrom));
+  return published[0] ?? ROPPO_EDITIONS[ROPPO_EDITIONS.length - 1]!;
+}
+
+export const BUILTIN_SETS: RoppoSetDefinition[] = activeRoppoEdition().sets;
 
 export const ROPPO_SETS: RoppoSetDefinition[] = [...BUILTIN_SETS, CUSTOM_SET];
 

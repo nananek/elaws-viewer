@@ -2,20 +2,21 @@ import { useEffect, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DownloadedLaw } from '@elaws/shared/types';
+import type { Folder as LibraryFolder } from '../api/folders.js';
 import { fetchLaws, openLawTemporarily, downloadLaw, searchLawsRemote } from '../api/laws.js';
 import { fetchFolders } from '../api/folders.js';
 import {
-  createRoppoSet,
   ensureBuiltinRoppoSets,
   fetchRoppoSets,
-  replaceRoppoSet,
   type RoppoSet,
 } from '../api/roppoSets.js';
 import { useTabs } from './tabs.js';
 import { create } from 'zustand';
 
 const SELECTED_KEY = 'elaws.roppoSetId';
-const SEED_KEY = 'elaws.roppoSeeded';
+
+export const MY_SELECT_ID = 'my-select';
+export const MY_SELECT_NAME = 'マイセレクト六法';
 
 export const useRoppoSelection = create<{
   selectedId: string;
@@ -40,8 +41,9 @@ export function findDownloadedLaw(
   return laws?.find((law) => normalizeLawTitle(law.lawTitle) === needle);
 }
 
-/** Seed the official sets once, then migrate the current library into the
- * default custom set (マイセレクト六法) if no custom set exists yet. */
+/** Seed the official sets once. マイセレクト六法 is a view over the
+ *  downloaded library and is added by useRoppoLibrary, not persisted as a
+ *  virtual set. */
 export function useRoppoBootstrap(): void {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -54,31 +56,6 @@ export function useRoppoBootstrap(): void {
           ...ensured,
           sets: ensured.sets.map(normalizeRoppoSet),
         });
-        const hasCustom = ensured.sets.some((set) => !set.readOnly);
-        if (hasCustom) {
-          localStorage.setItem(SEED_KEY, '1');
-          return;
-        }
-        if (localStorage.getItem(SEED_KEY) === '1') return;
-
-        const [laws, folders] = await Promise.all([fetchLaws(), fetchFolders()]);
-        const groups = new Map<string, Array<{ lawTitle: string; lawId: string }>>();
-        const folderTitleByPath = new Map(folders.folders.map((f) => [f.path, f.title]));
-        for (const law of laws.laws) {
-          const path = law.filepath || '/';
-          const title = folderTitleByPath.get(path) ?? '未分類';
-          const items = groups.get(title) ?? [];
-          items.push({ lawTitle: law.lawTitle, lawId: law.filename });
-          groups.set(title, items);
-        }
-        const input = {
-          name: 'マイセレクト六法',
-          groups: [...groups.entries()].map(([title, items]) => ({ title, items })),
-        };
-        const created = await createRoppoSet(input.name);
-        await replaceRoppoSet(created.set.uuid, input);
-        localStorage.setItem(SEED_KEY, '1');
-        await queryClient.invalidateQueries({ queryKey: ['roppoSets'] });
       } catch (e) {
         console.warn('[roppo] bootstrap failed:', e);
       }
@@ -87,6 +64,71 @@ export function useRoppoBootstrap(): void {
       cancelled = true;
     };
   }, [queryClient]);
+}
+
+function normalizeLibraryPath(path: string | null | undefined): string {
+  const trimmed = (path ?? '').trim().replace(/^\/+|\/+$/g, '');
+  return trimmed ? `/${trimmed}/` : '/';
+}
+
+/**
+ * マイセレクト六法 is the user's library: folders become groups and each
+ * downloaded revision becomes an item. Nothing is copied or synced.
+ */
+export function buildMySelectSet(
+  laws: DownloadedLaw[],
+  folders: LibraryFolder[],
+): RoppoSet {
+  const sortedFolders = [...folders].sort(
+    (a, b) => a.path.localeCompare(b.path) || a.title.localeCompare(b.title, 'ja'),
+  );
+  const knownPaths = new Set(sortedFolders.map((folder) => normalizeLibraryPath(folder.path)));
+  const groups = sortedFolders.map((folder) => {
+    const path = normalizeLibraryPath(folder.path);
+    const items = laws
+      .filter((law) => normalizeLibraryPath(law.filepath) === path)
+      .sort((a, b) => a.lawTitle.localeCompare(b.lawTitle, 'ja'))
+      .map((law, index) => ({
+        uuid: law.uuid,
+        lawTitle: law.lawTitle,
+        lawId: law.filename,
+        order: index,
+      }));
+    return {
+      uuid: folder.uuid,
+      title: folder.title,
+      order: folder.order,
+      items,
+    };
+  });
+  const uncategorized = laws
+    .filter((law) => !knownPaths.has(normalizeLibraryPath(law.filepath)))
+    .sort((a, b) => a.lawTitle.localeCompare(b.lawTitle, 'ja'))
+    .map((law, index) => ({
+      uuid: law.uuid,
+      lawTitle: law.lawTitle,
+      lawId: law.filename,
+      order: index,
+    }));
+  if (uncategorized.length > 0) {
+    groups.push({
+      uuid: 'my-select-uncategorized',
+      title: '未分類',
+      order: 9999,
+      items: uncategorized,
+    });
+  }
+  return {
+    uuid: MY_SELECT_ID,
+    slug: 'my-select',
+    name: MY_SELECT_NAME,
+    builtin: false,
+    readOnly: false,
+    order: -1,
+    groups,
+    createdAt: '',
+    updatedAt: '',
+  };
 }
 
 export interface RoppoLibrary {
@@ -115,27 +157,35 @@ export function useRoppoLibrary(): RoppoLibrary {
   const setsQuery = useQuery({ queryKey: ['roppoSets'], queryFn: fetchRoppoSets });
   const lawsQuery = useQuery({ queryKey: ['laws'], queryFn: fetchLaws });
   const foldersQuery = useQuery({ queryKey: ['folders'], queryFn: fetchFolders });
-  const sets = useMemo(
-    () => (setsQuery.data?.sets ?? []).map(normalizeRoppoSet),
+  const laws = lawsQuery.data?.laws ?? [];
+  const folders = foldersQuery.data?.folders ?? [];
+  const serverSets = useMemo(
+    () =>
+      (setsQuery.data?.sets ?? [])
+        .map(normalizeRoppoSet)
+        // The old migration copied the library into a virtual custom set.
+        // マイセレクト六法 is now generated from the real library instead.
+        .filter((set) => !(set.name === MY_SELECT_NAME && !set.readOnly)),
     [setsQuery.data],
   );
+  const mySelect = useMemo(() => buildMySelectSet(laws, folders), [laws, folders]);
+  const sets = useMemo(() => [mySelect, ...serverSets], [mySelect, serverSets]);
   const selectedId = useRoppoSelection((s) => s.selectedId);
   const selectSet = useRoppoSelection((s) => s.select);
 
   useEffect(() => {
     if (sets.length === 0) return;
     if (sets.some((set) => set.uuid === selectedId)) return;
-    const fallback = sets.find((set) => !set.readOnly) ?? sets[0]!;
-    selectSet(fallback.uuid);
+    selectSet(MY_SELECT_ID);
   }, [sets, selectedId, selectSet]);
 
   return {
     sets,
-    selectedSet: sets.find((set) => set.uuid === selectedId) ?? null,
+    selectedSet: sets.find((set) => set.uuid === selectedId) ?? mySelect,
     selectedId,
     selectSet,
-    laws: lawsQuery.data?.laws ?? [],
-    folders: foldersQuery.data?.folders ?? [],
+    laws,
+    folders,
     isLoading: setsQuery.isLoading || lawsQuery.isLoading || foldersQuery.isLoading,
   };
 }
@@ -159,17 +209,60 @@ export function useLawOpener() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  async function openInSet(title: string, lawId?: string | null): Promise<void> {
-    const laws = queryClient.getQueryData<Awaited<ReturnType<typeof fetchLaws>>>(['laws'])?.laws;
-    const downloaded = findDownloadedLaw(laws, title);
-    if (downloaded) {
-      void navigate({ to: '/law/$lawId', params: { lawId: downloaded.filename } });
-      return;
-    }
-    const resolved = await resolveLawId(title, lawId);
-    const result = await downloadLaw(resolved);
+  async function downloadAndOpen(lawId: string, revisionId?: string): Promise<void> {
+    const result = await downloadLaw(lawId, revisionId);
     await queryClient.invalidateQueries({ queryKey: ['laws'] });
     void navigate({ to: '/law/$lawId', params: { lawId: result.lawId } });
+  }
+
+  /**
+   * Open a set item.
+   * - `latest=true` (official sets): resolve the current e-Gov revision and
+   *   open that exact revision, even when an older download exists.
+   * - `lawId` (マイセレクト / pinned custom items): open that exact filename.
+   * - otherwise: use the first downloaded match, or download the current law.
+   */
+  async function openInSet(
+    title: string,
+    lawId?: string | null,
+    latest = false,
+  ): Promise<void> {
+    const laws = queryClient.getQueryData<Awaited<ReturnType<typeof fetchLaws>>>(['laws'])?.laws;
+
+    if (lawId) {
+      const exact = laws?.find((law) => law.filename === lawId);
+      if (exact) {
+        void navigate({ to: '/law/$lawId', params: { lawId: exact.filename } });
+        return;
+      }
+    }
+
+    if (latest) {
+      const hits = await searchLawsRemote(title);
+      const needle = normalizeLawTitle(title);
+      const current = hits.laws.find(
+        (hit) => normalizeLawTitle(hit.revision_info.law_title) === needle,
+      );
+      if (current) {
+        const revisionId = current.revision_info.law_revision_id;
+        const downloaded = laws?.find((law) => law.filename.includes(revisionId));
+        if (downloaded) {
+          void navigate({ to: '/law/$lawId', params: { lawId: downloaded.filename } });
+          return;
+        }
+        await downloadAndOpen(current.law_info.law_id, revisionId);
+        return;
+      }
+    }
+
+    if (!latest) {
+      const downloaded = findDownloadedLaw(laws, title);
+      if (downloaded) {
+        void navigate({ to: '/law/$lawId', params: { lawId: downloaded.filename } });
+        return;
+      }
+    }
+    await downloadAndOpen(await resolveLawId(title, lawId));
   }
 
   async function openTemporary(title: string, lawId?: string | null): Promise<void> {

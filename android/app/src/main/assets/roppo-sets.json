@@ -2,7 +2,7 @@
   "sets": [
     {
       "slug": "shihou",
-      "name": "司法試験六法",
+      "name": "司法試験六法（令和8年）",
       "order": 0,
       "groups": [
         {
@@ -460,7 +460,7 @@
     },
     {
       "slug": "yobi",
-      "name": "予備試験六法",
+      "name": "予備試験六法（令和8年）",
       "order": 1,
       "groups": [
         {

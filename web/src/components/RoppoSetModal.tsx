@@ -116,7 +116,7 @@ export function RoppoSetModal({ open, onClose, onSearchAll }: Props) {
   async function openItem(title: string, lawId?: string | null) {
     setOpening(title);
     try {
-      await opener.openInSet(title, lawId);
+      await opener.openInSet(title, lawId, lib.selectedSet?.readOnly ?? false);
       onClose();
     } catch (e) {
       alert(String(e));

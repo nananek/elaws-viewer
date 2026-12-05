@@ -151,7 +151,7 @@ export function GlobalLawSearchModal({ open, onClose, initialQuery, initialScope
   function pick(hit: Hit) {
     if (hit.kind === 'set') {
       void opener
-        .openInSet(hit.title, hit.setLawId)
+        .openInSet(hit.title, hit.setLawId, lib.selectedSet?.readOnly ?? false)
         .then(() => onClose())
         .catch((e) => alert(String(e)));
       return;

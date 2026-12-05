@@ -100,6 +100,8 @@ import jp.nananek.elaws.ui.theme.ElawsMuted
 import jp.nananek.elaws.ui.theme.ElawsSurface
 import jp.nananek.elaws.ui.theme.ElawsSurfaceMuted
 import jp.nananek.elaws.util.HomeFolderNode
+import jp.nananek.elaws.util.RevisionStatus
+import jp.nananek.elaws.util.computeRevisionStatus
 import jp.nananek.elaws.util.buildHomeTree
 import jp.nananek.elaws.util.findDownloadedLaw
 import jp.nananek.elaws.util.findHomeNode
@@ -143,6 +145,30 @@ private val BrowseSaver = listSaver<Browse, String>(
 )
 
 @OptIn(ExperimentalLayoutApi::class)
+private fun revisionStatus(law: DownloadedLaw?, laws: List<DownloadedLaw>): RevisionStatus? {
+    if (law == null) return null
+    val siblings = laws.filter { it.lawNum == law.lawNum }.map { it.filename }
+    return computeRevisionStatus(law.filename, siblings)
+}
+
+@Composable
+private fun RevisionBadge(status: RevisionStatus) {
+    val (bg, fg) = when (status) {
+        RevisionStatus.Current -> ElawsAccentSoft to ElawsAccent
+        RevisionStatus.Past -> ElawsSurfaceMuted to ElawsMuted
+        RevisionStatus.Future -> androidx.compose.ui.graphics.Color(0xFFFBF1DC) to
+            androidx.compose.ui.graphics.Color(0xFF6B4D13)
+    }
+    Text(
+        status.label,
+        style = MaterialTheme.typography.labelSmall,
+        color = fg,
+        modifier = Modifier
+            .background(bg, RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
 @Composable
 fun HomeScreen(
     roppoViewModel: RoppoViewModel,
@@ -219,7 +245,10 @@ fun HomeScreen(
         }
     }
 
+    val mySelect = state.sets.firstOrNull { it.uuid == RoppoViewModel.MY_SELECT_ID }
+
     fun openLibrary(folderUuid: String?) {
+        roppoViewModel.selectSet(RoppoViewModel.MY_SELECT_ID)
         browse = Browse.Library(folderUuid)
         query = ""
         scope.launch { drawerState.close() }
@@ -228,14 +257,22 @@ fun HomeScreen(
     fun openSet(set: RoppoSet) {
         roppoViewModel.selectSet(set.uuid)
         expandedSets = expandedSets + set.uuid
-        browse = Browse.SetRoot(set.uuid)
+        browse = if (set.uuid == RoppoViewModel.MY_SELECT_ID) {
+            Browse.Library()
+        } else {
+            Browse.SetRoot(set.uuid)
+        }
         query = ""
         scope.launch { drawerState.close() }
     }
 
     fun openGroup(set: RoppoSet, group: RoppoGroup) {
         roppoViewModel.selectSet(set.uuid)
-        browse = Browse.SetGroup(set.uuid, group.uuid)
+        browse = if (set.uuid == RoppoViewModel.MY_SELECT_ID) {
+            Browse.Library(group.uuid)
+        } else {
+            Browse.SetGroup(set.uuid, group.uuid)
+        }
         query = ""
         scope.launch { drawerState.close() }
     }
@@ -243,7 +280,7 @@ fun HomeScreen(
     val title = when (val current = browse) {
         is Browse.SetRoot -> currentSet?.name ?: "法令一覧"
         is Browse.SetGroup -> currentGroup?.title ?: currentSet?.name ?: "法令一覧"
-        else -> "法令一覧"
+        is Browse.Library -> currentNode.folder?.title ?: mySelect?.name ?: "法令一覧"
     }
 
     ModalNavigationDrawer(
@@ -252,7 +289,6 @@ fun HomeScreen(
             ModalDrawerSheet(modifier = Modifier.width(304.dp)) {
                 SetDrawer(
                     sets = state.sets,
-                    tree = tree,
                     browse = browse,
                     expandedSets = expandedSets,
                     onToggleSet = { uuid ->
@@ -260,7 +296,6 @@ fun HomeScreen(
                     },
                     onOpenSet = ::openSet,
                     onOpenGroup = ::openGroup,
-                    onOpenLibrary = ::openLibrary,
                     onCreateSet = { showCreateSet = true },
                 )
             }
@@ -346,6 +381,7 @@ fun HomeScreen(
                     when (val current = browse) {
                         is Browse.Library -> LibraryContent(
                             node = currentNode,
+                            allLaws = state.laws,
                             query = query,
                             grid = grid,
                             libraryIsEmpty = state.laws.isEmpty() && state.folders.isEmpty(),
@@ -373,7 +409,7 @@ fun HomeScreen(
                             query = query,
                             busyTitle = state.busyTitle,
                             onOpenItem = { item ->
-                                roppoViewModel.openItem(item.lawTitle, item.lawId) { lawId ->
+                                roppoViewModel.openItem(item.lawTitle, item.lawId, latest = currentSet?.readOnly == true) { lawId ->
                                     onOpenLaw(lawId, null)
                                 }
                             },
@@ -496,13 +532,11 @@ fun HomeScreen(
 @Composable
 private fun SetDrawer(
     sets: List<RoppoSet>,
-    tree: HomeFolderNode,
     browse: Browse,
     expandedSets: Set<String>,
     onToggleSet: (String) -> Unit,
     onOpenSet: (RoppoSet) -> Unit,
     onOpenGroup: (RoppoSet, RoppoGroup) -> Unit,
-    onOpenLibrary: (String?) -> Unit,
     onCreateSet: () -> Unit,
 ) {
     LazyColumn(
@@ -531,7 +565,11 @@ private fun SetDrawer(
             }
         }
         items(sets, key = { it.uuid }) { set ->
-            val active = browse.setId == set.uuid
+            val active = if (browse is Browse.Library) {
+                set.uuid == RoppoViewModel.MY_SELECT_ID
+            } else {
+                browse.setId == set.uuid
+            }
             val expanded = set.uuid in expandedSets || active
             Column {
                 Row(
@@ -542,7 +580,11 @@ private fun SetDrawer(
                             RoundedCornerShape(6.dp),
                         )
                         .clickable {
-                            if (active) onToggleSet(set.uuid) else onOpenSet(set)
+                            if (active && set.uuid != RoppoViewModel.MY_SELECT_ID) {
+                                onToggleSet(set.uuid)
+                            } else {
+                                onOpenSet(set)
+                            }
                         }
                         .padding(horizontal = 8.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -576,8 +618,12 @@ private fun SetDrawer(
                 }
                 if (expanded) {
                     set.groups.forEach { group ->
-                        val groupActive = browse is Browse.SetGroup &&
-                            browse.setId == set.uuid && browse.groupId == group.uuid
+                        val groupActive = if (browse is Browse.Library && set.uuid == RoppoViewModel.MY_SELECT_ID) {
+                            browse.folderUuid == group.uuid
+                        } else {
+                            browse is Browse.SetGroup && browse.setId == set.uuid &&
+                                browse.groupId == group.uuid
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -610,94 +656,6 @@ private fun SetDrawer(
                 }
             }
         }
-        item {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "ライブラリ",
-                style = MaterialTheme.typography.labelMedium,
-                color = ElawsMuted,
-                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
-            )
-        }
-        item {
-            val active = browse is Browse.Library && browse.folderUuid == null
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        if (active) ElawsAccentSoft else ElawsSurface,
-                        RoundedCornerShape(6.dp),
-                    )
-                    .clickable { onOpenLibrary(null) }
-                    .padding(horizontal = 8.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.Home,
-                    contentDescription = null,
-                    tint = if (active) ElawsAccent else ElawsMuted,
-                    modifier = Modifier.size(17.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "すべての法令",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (active) ElawsAccent else ElawsInk,
-                )
-            }
-        }
-        tree.children.forEach { child ->
-            item(key = "drawer-folder-${child.path}") {
-                DrawerFolderRow(
-                    node = child,
-                    depth = 0,
-                    browse = browse,
-                    onOpenLibrary = onOpenLibrary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DrawerFolderRow(
-    node: HomeFolderNode,
-    depth: Int,
-    browse: Browse,
-    onOpenLibrary: (String?) -> Unit,
-) {
-    val active = browse is Browse.Library && browse.folderUuid == node.folder?.uuid
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpenLibrary(node.folder?.uuid) }
-                .padding(start = (8 + depth * 14).dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Outlined.Folder,
-                contentDescription = null,
-                tint = if (active) ElawsAccent else ElawsMuted,
-                modifier = Modifier.size(15.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                node.folder?.title ?: "未分類",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (active) ElawsAccent else ElawsMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        node.children.forEach { child ->
-            DrawerFolderRow(
-                node = child,
-                depth = depth + 1,
-                browse = browse,
-                onOpenLibrary = onOpenLibrary,
-            )
-        }
     }
 }
 
@@ -726,7 +684,7 @@ private fun BreadcrumbRow(
                     emptyList()
                 }
                 Text(
-                    "ライブラリ",
+                    RoppoViewModel.MY_SELECT_NAME,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (ancestors.isEmpty()) ElawsInk else ElawsMuted,
                     fontWeight = if (ancestors.isEmpty()) FontWeight.SemiBold else FontWeight.Normal,
@@ -805,6 +763,7 @@ private fun HomeActions(
 @Composable
 private fun LibraryContent(
     node: HomeFolderNode,
+    allLaws: List<DownloadedLaw>,
     query: String,
     grid: Boolean,
     libraryIsEmpty: Boolean,
@@ -875,6 +834,7 @@ private fun LibraryContent(
             items(laws, key = { "law-${it.uuid}" }) { law ->
                 LawCard(
                     law = law,
+                    status = revisionStatus(law, allLaws),
                     onOpen = { onOpenLaw(law) },
                     onMove = { onMoveLaw(law) },
                     onDelete = { onDeleteLaw(law) },
@@ -899,6 +859,7 @@ private fun LibraryContent(
             items(laws, key = { "law-${it.uuid}" }) { law ->
                 LawListRow(
                     law = law,
+                    status = revisionStatus(law, allLaws),
                     onOpen = { onOpenLaw(law) },
                     onMove = { onMoveLaw(law) },
                     onDelete = { onDeleteLaw(law) },
@@ -1021,6 +982,7 @@ private fun FolderCard(
 @Composable
 private fun LawListRow(
     law: DownloadedLaw,
+    status: RevisionStatus?,
     onOpen: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
@@ -1042,13 +1004,19 @@ private fun LawListRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                law.lawNum,
-                style = MaterialTheme.typography.bodySmall,
-                color = ElawsMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    law.lawNum,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ElawsMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (status != null) {
+                    Spacer(Modifier.width(6.dp))
+                    RevisionBadge(status)
+                }
+            }
         }
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) {
@@ -1074,6 +1042,7 @@ private fun LawListRow(
 @Composable
 private fun LawCard(
     law: DownloadedLaw,
+    status: RevisionStatus?,
     onOpen: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
@@ -1106,13 +1075,19 @@ private fun LawCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                law.lawNum,
-                style = MaterialTheme.typography.bodySmall,
-                color = ElawsMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    law.lawNum,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ElawsMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (status != null) {
+                    Spacer(Modifier.width(6.dp))
+                    RevisionBadge(status)
+                }
+            }
         }
     }
 }
@@ -1199,7 +1174,10 @@ private fun SetGroupContent(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(visible, key = { it.uuid }) { item ->
-            val downloaded = findDownloadedLaw(laws, item.lawTitle)
+            val downloaded = item.lawId
+                ?.let { id -> laws.firstOrNull { it.filename == id } }
+                ?: findDownloadedLaw(laws, item.lawTitle)
+            val status = revisionStatus(downloaded, laws)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1216,11 +1194,17 @@ private fun SetGroupContent(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        if (downloaded != null) "取得済み" else "未取得",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (downloaded != null) ElawsMuted else ElawsDanger,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (downloaded != null) "取得済み" else "未取得",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (downloaded != null) ElawsMuted else ElawsDanger,
+                        )
+                        if (status != null) {
+                            Spacer(Modifier.width(6.dp))
+                            RevisionBadge(status)
+                        }
+                    }
                 }
                 if (busyTitle == item.lawTitle) {
                     CircularProgressIndicator(
