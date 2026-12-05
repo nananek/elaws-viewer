@@ -1,4 +1,4 @@
-import { BUILTIN_SETS, type RoppoSetDefinition } from '@elaws/shared/roppoSets';
+import { BUILTIN_SETS, activeRoppoEdition, type RoppoSetDefinition } from '@elaws/shared/roppoSets';
 import { apiDelete, apiGet, apiPost, apiPut } from './client.js';
 
 export interface RoppoItem {
@@ -41,9 +41,10 @@ export function fetchRoppoSets(): Promise<{ count: number; sets: RoppoSet[] }> {
 
 /** Upsert the official built-in lists. Safe to call on every startup. */
 export async function ensureBuiltinRoppoSets(): Promise<{ count: number; sets: RoppoSet[] }> {
+  const edition = activeRoppoEdition();
   const sets = BUILTIN_SETS.map((def: RoppoSetDefinition, order) => ({
     slug: def.id,
-    name: def.name,
+    name: `${def.name}（${edition.label}）`,
     order,
     groups: def.categories.map((category) => ({
       title: category.title,

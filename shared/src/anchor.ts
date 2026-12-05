@@ -171,12 +171,12 @@ export function buildCompoundAnchor(p: CompoundAnchorParts): string {
  *   { article: 400 }                               → "第400条"
  */
 export function formatNaturalAnchor(p: CompoundAnchorParts): string {
-  let s = `第${p.article}条`;
+  let s = `${p.article}条`;
   if (p.of != null) s += `の${p.of}`;
   const tail: string[] = [];
-  if (p.paragraph != null) tail.push(`第${p.paragraph}項`);
-  if (p.item != null) tail.push(`第${p.item}号`);
-  if (tail.length > 0) s += ` ${tail.join('')}`;
+  if (p.paragraph != null) tail.push(`${p.paragraph}項`);
+  if (p.item != null) tail.push(`${p.item}号`);
+  if (tail.length > 0) s += `　${tail.join('　')}`;
   return s;
 }
 

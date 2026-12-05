@@ -331,7 +331,7 @@ fun RoppoTabSheet(
                                         RoundedCornerShape(6.dp),
                                     )
                                     .clickable(enabled = state.busyTitle == null) {
-                                        roppoViewModel.openItem(row.item.lawTitle, row.item.lawId) { lawId ->
+                                        roppoViewModel.openItem(row.item.lawTitle, row.item.lawId, latest = set.readOnly) { lawId ->
                                             onOpenLaw(lawId)
                                         }
                                     }

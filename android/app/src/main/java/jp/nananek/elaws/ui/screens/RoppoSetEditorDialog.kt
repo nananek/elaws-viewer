@@ -49,6 +49,7 @@ import jp.nananek.elaws.data.RoppoItemInput
 import jp.nananek.elaws.data.RoppoSet
 import jp.nananek.elaws.ui.components.ElawsTopAppBar
 import jp.nananek.elaws.ui.theme.ElawsAccent
+import jp.nananek.elaws.ui.theme.ElawsAccentSoft
 import jp.nananek.elaws.ui.theme.ElawsBg
 import jp.nananek.elaws.ui.theme.ElawsBorder
 import jp.nananek.elaws.ui.theme.ElawsDanger
@@ -56,6 +57,8 @@ import jp.nananek.elaws.ui.theme.ElawsDangerSoft
 import jp.nananek.elaws.ui.theme.ElawsMuted
 import jp.nananek.elaws.ui.theme.ElawsSurface
 import jp.nananek.elaws.ui.theme.ElawsSurfaceMuted
+import jp.nananek.elaws.util.RevisionStatus
+import jp.nananek.elaws.util.computeRevisionStatus
 import jp.nananek.elaws.util.findDownloadedLaw
 
 private data class EditItem(
@@ -69,6 +72,33 @@ private data class EditGroup(
     val title: String,
     val items: List<EditItem>,
 )
+
+private fun latestRevision(laws: List<DownloadedLaw>, title: String): DownloadedLaw? {
+    val matches = laws.filter { it.lawTitle == title }
+    if (matches.size <= 1) return matches.firstOrNull()
+    val siblings = matches.map { it.filename }
+    return matches.firstOrNull {
+        computeRevisionStatus(it.filename, siblings) == RevisionStatus.Current
+    } ?: matches.first()
+}
+
+@Composable
+private fun RevisionBadge(status: RevisionStatus) {
+    val (bg, fg) = when (status) {
+        RevisionStatus.Current -> ElawsAccentSoft to ElawsAccent
+        RevisionStatus.Past -> ElawsSurfaceMuted to ElawsMuted
+        RevisionStatus.Future -> androidx.compose.ui.graphics.Color(0xFFFBF1DC) to
+            androidx.compose.ui.graphics.Color(0xFF6B4D13)
+    }
+    Text(
+        status.label,
+        style = MaterialTheme.typography.labelSmall,
+        color = fg,
+        modifier = Modifier
+            .background(bg, RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
 
 /**
  * カスタム六法セットの編集画面。Web の RoppoSetEditor と同じく、グループと
@@ -103,10 +133,10 @@ fun RoppoSetEditorDialog(
     val drafts = remember { mutableStateMapOf<String, String>() }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    fun addItem(groupKey: String, title: String) {
+    fun addItem(groupKey: String, title: String, lawId: String? = null) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
-        val law = findDownloadedLaw(laws, trimmed)
+        val law = lawId?.let { id -> laws.firstOrNull { it.filename == id } }
         groups = groups.map { group ->
             if (group.key != groupKey) {
                 group
@@ -115,7 +145,7 @@ fun RoppoSetEditorDialog(
                     items = group.items + EditItem(
                         key = "new-${System.nanoTime()}",
                         title = law?.lawTitle ?: trimmed,
-                        lawId = law?.filename,
+                        lawId = law?.filename ?: lawId,
                     ),
                 )
             }
@@ -228,6 +258,19 @@ fun RoppoSetEditorDialog(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
+                                        val itemLaw = item.lawId?.let { id ->
+                                            laws.firstOrNull { it.filename == id }
+                                        }
+                                        if (itemLaw != null) {
+                                            Spacer(Modifier.width(6.dp))
+                                            RevisionBadge(
+                                                computeRevisionStatus(
+                                                    itemLaw.filename,
+                                                    laws.filter { it.lawNum == itemLaw.lawNum }
+                                                        .map { it.filename },
+                                                ),
+                                            )
+                                        }
                                         IconButton(
                                             onClick = {
                                                 groups = groups.map {
@@ -265,7 +308,7 @@ fun RoppoSetEditorDialog(
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     TextButton(
-                                        onClick = { addItem(group.key, draft) },
+                                        onClick = { addItem(group.key, latestRevision(laws, draft)?.lawTitle ?: draft, latestRevision(laws, draft)?.filename) },
                                         enabled = draft.isNotBlank(),
                                     ) {
                                         Text("追加")
@@ -273,17 +316,29 @@ fun RoppoSetEditorDialog(
                                 }
                                 if (suggestions.isNotEmpty()) {
                                     suggestions.forEach { law ->
-                                        Text(
-                                            law.lawTitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = ElawsAccent,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clickable { addItem(group.key, law.lawTitle) }
+                                                .clickable { addItem(group.key, law.lawTitle, law.filename) }
                                                 .padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
-                                        )
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                law.lawTitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = ElawsAccent,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            RevisionBadge(
+                                                computeRevisionStatus(
+                                                    law.filename,
+                                                    laws.filter { it.lawNum == law.lawNum }
+                                                        .map { it.filename },
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                                 if (draft.isNotBlank() && suggestions.isEmpty()) {

@@ -42,7 +42,7 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
     await expect(modal.getByTestId('keypad')).toBeVisible();
 
     // Empty state: natural label shows the placeholder for 条.
-    await expect(modal.getByTestId('natural-label')).toContainText('第');
+    await expect(modal.getByTestId('natural-label')).toContainText('_');
     await expect(modal.getByTestId('natural-label')).toContainText('条');
 
     await expect(modal.getByTestId('field-btn-article')).toHaveAttribute('aria-pressed', 'true');
@@ -61,7 +61,7 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
     await expect(modal).toBeVisible();
 
     await page.locator('body').press('2');
-    await expect(modal.getByTestId('natural-label')).toContainText('第2');
+    await expect(modal.getByTestId('natural-label')).toContainText('2');
     await page.getByTestId('enter-btn').click();
 
     await expect(page.getByTestId('anchor-jump-modal')).toHaveCount(0);
@@ -85,7 +85,7 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
     await expect(page.getByTestId('global-search-modal')).toHaveCount(0);
     await expect(page.getByTestId('in-law-search-modal')).toHaveCount(0);
     await expect(modal).toBeVisible();
-    await expect(modal.getByTestId('natural-label')).toContainText('第899');
+    await expect(modal.getByTestId('natural-label')).toContainText('899');
   });
 
   test('? key (no focused input, no modal) opens GlobalLawSearchModal', async ({ page }) => {
@@ -132,8 +132,8 @@ test.describe('Phase 10 PR C — 条文ジャンプの欄選択 (民法 real fix
     await modal.getByTestId('field-btn-paragraph').click();
     await page.locator('body').press('1');
 
-    await expect(modal.getByTestId('natural-label')).toContainText('第899条の2');
-    await expect(modal.getByTestId('natural-label')).toContainText('第1項');
+    await expect(modal.getByTestId('natural-label')).toContainText('899条の2');
+    await expect(modal.getByTestId('natural-label')).toContainText('1項');
     await page.getByTestId('enter-btn').click();
 
     await expect(page.getByTestId('anchor-jump-modal')).toHaveCount(0);
@@ -146,7 +146,7 @@ test.describe('Phase 10 PR C — 条文ジャンプの欄選択 (民法 real fix
 
     await modal.getByTestId('field-btn-paragraph').click();
     await page.locator('body').press('1');
-    await expect(modal.getByTestId('natural-label')).toContainText('第899条 第1項');
+    await expect(modal.getByTestId('natural-label')).toContainText('899条　1項');
     await page.getByTestId('enter-btn').click();
 
     await expect(page.getByTestId('anchor-jump-modal')).toHaveCount(0);
@@ -164,7 +164,7 @@ test.describe('Phase 10 PR C — 条文ジャンプの欄選択 (民法 real fix
     // `.` は条 → 項 の区切り。第400条には項が1つだけでも入力できる。
     await page.locator('body').press('.');
     await expect(modal.getByTestId('field-btn-paragraph')).toHaveAttribute('aria-pressed', 'true');
-    await expect(modal.getByTestId('natural-label')).toContainText('第400条');
+    await expect(modal.getByTestId('natural-label')).toContainText('400条');
     await expect(modal.getByTestId('natural-label')).toContainText('項');
     await page.locator('body').press('1');
     await page.getByTestId('enter-btn').click();
@@ -187,8 +187,8 @@ test.describe('Phase 10 PR C — 条文ジャンプの欄選択 (民法 real fix
     for (const k of ['8', '9', '9', '+', '2', '.', '1']) {
       await page.locator('body').press(k);
     }
-    await expect(modal.getByTestId('natural-label')).toContainText('第899条の2');
-    await expect(modal.getByTestId('natural-label')).toContainText('第1項');
+    await expect(modal.getByTestId('natural-label')).toContainText('899条の2');
+    await expect(modal.getByTestId('natural-label')).toContainText('1項');
   });
 
   test('Backspace from の field rewinds to article field', async ({ page }) => {
@@ -201,11 +201,11 @@ test.describe('Phase 10 PR C — 条文ジャンプの欄選択 (民法 real fix
     // Backspace with empty の rewinds to article field.
     await page.locator('body').press('Backspace');
     await expect(modal.getByTestId('field-btn-article')).toHaveAttribute('aria-pressed', 'true');
-    await expect(modal.getByTestId('natural-label')).toContainText('第899');
+    await expect(modal.getByTestId('natural-label')).toContainText('899');
     // Next backspace deletes the last digit.
     await page.locator('body').press('Backspace');
-    await expect(modal.getByTestId('natural-label')).toContainText('第89');
-    await expect(modal.getByTestId('natural-label')).not.toContainText('第899');
+    await expect(modal.getByTestId('natural-label')).toContainText('89');
+    await expect(modal.getByTestId('natural-label')).not.toContainText('899');
   });
 
   test('2.1.1 → 第2条 第1項 第1号 (PC numpad dot separator)', async ({ page }) => {
@@ -218,9 +218,9 @@ test.describe('Phase 10 PR C — 条文ジャンプの欄選択 (民法 real fix
     for (const k of ['2', '.', '1', '.', '1']) {
       await page.locator('body').press(k);
     }
-    await expect(modal.getByTestId('natural-label')).toContainText('第2条');
-    await expect(modal.getByTestId('natural-label')).toContainText('第1項');
-    await expect(modal.getByTestId('natural-label')).toContainText('第1号');
+    await expect(modal.getByTestId('natural-label')).toContainText('2条');
+    await expect(modal.getByTestId('natural-label')).toContainText('1項');
+    await expect(modal.getByTestId('natural-label')).toContainText('1号');
     await page.getByTestId('enter-btn').click();
     await expect(page.locator('[data-anchor="条2/項1/号1"]').first()).toBeInViewport();
   });

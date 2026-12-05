@@ -13,7 +13,8 @@ import jp.nananek.elaws.data.ElawsRepository
 import jp.nananek.elaws.data.Folder
 import jp.nananek.elaws.data.RoppoCatalog
 import jp.nananek.elaws.data.RoppoGroupInput
-import jp.nananek.elaws.data.RoppoItemInput
+import jp.nananek.elaws.data.RoppoItem
+import jp.nananek.elaws.data.RoppoGroup
 import jp.nananek.elaws.data.RoppoSet
 import jp.nananek.elaws.data.RoppoSetInput
 import jp.nananek.elaws.util.findDownloadedLaw
@@ -67,30 +68,10 @@ class RoppoViewModel(
     private suspend fun bootstrap() {
         _state.update { it.copy(loading = true, error = null) }
         try {
-            var sets = repository.ensureRoppoSets(catalog.builtin)
-            if (sets.none { !it.readOnly }) {
-                // Web と同じく、初回は現在のライブラリをカスタムセットへ移行する。
-                val laws = repository.laws()
-                val folders = repository.folders()
-                val groups = LinkedHashMap<String, MutableList<RoppoItemInput>>()
-                val folderTitleByPath = folders.associate { it.path to it.title }
-                for (law in laws) {
-                    val title = folderTitleByPath[law.filepath] ?: "未分類"
-                    groups.getOrPut(title) { mutableListOf() }
-                        .add(RoppoItemInput(law.lawTitle, law.filename))
-                }
-                val created = repository.createRoppoSet("マイセレクト六法")
-                repository.replaceRoppoSet(
-                    created.uuid,
-                    RoppoSetInput(
-                        name = "マイセレクト六法",
-                        groups = groups.map { (title, items) -> RoppoGroupInput(title, items) },
-                    ),
-                )
-                sets = repository.roppoSets()
-            }
+            val serverSets = repository.ensureRoppoSets(catalog.builtin)
             val laws = repository.laws()
             val folders = repository.folders()
+            val sets = withMySelect(serverSets, laws, folders)
             val selected = chooseSelected(sets)
             _state.value = RoppoUiState(
                 loading = false,
@@ -110,9 +91,10 @@ class RoppoViewModel(
         viewModelScope.launch {
             _state.update { it.copy(error = null) }
             try {
-                val sets = repository.roppoSets()
+                val serverSets = repository.roppoSets()
                 val laws = repository.laws()
                 val folders = repository.folders()
+                val sets = withMySelect(serverSets, laws, folders)
                 val selected = chooseSelected(sets)
                 _state.update {
                     it.copy(
@@ -166,7 +148,8 @@ class RoppoViewModel(
         viewModelScope.launch {
             try {
                 repository.deleteRoppoSet(uuid)
-                val sets = repository.roppoSets()
+                val serverSets = repository.roppoSets()
+                val sets = withMySelect(serverSets, _state.value.laws, _state.value.folders)
                 val selected = chooseSelected(sets)
                 prefs.edit().putString(KEY_SELECTED, selected).apply()
                 _state.update { it.copy(sets = sets, selectedId = selected) }
@@ -218,15 +201,45 @@ class RoppoViewModel(
     }
 
     /** セットの項目を開く。未取得なら e-Gov から取得してライブラリに追加する。 */
-    fun openItem(title: String, lawId: String?, onOpen: (String) -> Unit) {
+    fun openItem(
+        title: String,
+        lawId: String?,
+        latest: Boolean = false,
+        onOpen: (String) -> Unit,
+    ) {
         if (_state.value.busyTitle != null) return
         viewModelScope.launch {
             _state.update { it.copy(busyTitle = title) }
             try {
-                val downloaded = findDownloadedLaw(_state.value.laws, title)
-                if (downloaded != null) {
-                    onOpen(downloaded.filename)
-                    return@launch
+                if (lawId != null && !latest) {
+                    val exact = _state.value.laws.firstOrNull { it.filename == lawId }
+                    if (exact != null) {
+                        onOpen(exact.filename)
+                        return@launch
+                    }
+                }
+                if (latest) {
+                    val current = resolveCurrentRevision(title)
+                    val downloaded = _state.value.laws.firstOrNull {
+                        current != null && it.filename.contains(current.second)
+                    }
+                    if (current != null && downloaded != null) {
+                        onOpen(downloaded.filename)
+                        return@launch
+                    }
+                    if (current != null) {
+                        val response = repository.downloadLaw(current.first, current.second)
+                        reloadData()
+                        onOpen(response.lawId)
+                        return@launch
+                    }
+                }
+                if (!latest) {
+                    val downloaded = findDownloadedLaw(_state.value.laws, title)
+                    if (downloaded != null) {
+                        onOpen(downloaded.filename)
+                        return@launch
+                    }
                 }
                 val resolved = resolveLawId(title, lawId)
                 val response = repository.downloadLaw(resolved)
@@ -321,6 +334,15 @@ class RoppoViewModel(
         }
     }
 
+    private suspend fun resolveCurrentRevision(title: String): Pair<String, String>? {
+        val hits = repository.searchLaws(title)
+        val needle = normalizeLawTitle(title)
+        val exact = hits.firstOrNull {
+            normalizeLawTitle(it.revision_info.law_title) == needle
+        } ?: return null
+        return exact.law_info.law_id to exact.revision_info.law_revision_id
+    }
+
     private suspend fun resolveLawId(title: String, lawId: String?): String {
         if (!lawId.isNullOrBlank()) return lawId
         val hits = repository.searchLaws(title)
@@ -333,24 +355,99 @@ class RoppoViewModel(
     }
 
     private suspend fun reloadData() {
-        val sets = runCatching { repository.roppoSets() }.getOrDefault(_state.value.sets)
+        val serverSets = runCatching { repository.roppoSets() }
+            .getOrDefault(_state.value.sets.filter { it.uuid != MY_SELECT_ID })
         val laws = runCatching { repository.laws() }.getOrDefault(_state.value.laws)
         val folders = runCatching { repository.folders() }.getOrDefault(_state.value.folders)
+        val sets = withMySelect(serverSets, laws, folders)
         val selected = chooseSelected(sets)
         _state.update {
             it.copy(sets = sets, laws = laws, folders = folders, selectedId = selected)
         }
     }
 
+    private fun withMySelect(
+        serverSets: List<RoppoSet>,
+        laws: List<DownloadedLaw>,
+        folders: List<Folder>,
+    ): List<RoppoSet> {
+        val visible = serverSets.filterNot {
+            !it.readOnly && it.name == MY_SELECT_NAME
+        }
+        return listOf(buildMySelectSet(laws, folders)) + visible
+    }
+
+    private fun buildMySelectSet(laws: List<DownloadedLaw>, folders: List<Folder>): RoppoSet {
+        val sortedFolders = folders.sortedWith(
+            compareBy({ it.path }, { it.title }),
+        )
+        val knownPaths = sortedFolders.map { normalizeLibraryPath(it.path) }.toSet()
+        val groups = sortedFolders.map { folder ->
+            val path = normalizeLibraryPath(folder.path)
+            RoppoGroup(
+                uuid = folder.uuid,
+                title = folder.title,
+                order = folder.order,
+                items = laws
+                    .filter { normalizeLibraryPath(it.filepath) == path }
+                    .sortedBy { it.lawTitle }
+                    .mapIndexed { index, law ->
+                        RoppoItem(
+                            uuid = law.uuid,
+                            lawTitle = law.lawTitle,
+                            lawId = law.filename,
+                            order = index,
+                        )
+                    },
+            )
+        }.toMutableList()
+        val uncategorized = laws
+            .filter { normalizeLibraryPath(it.filepath) !in knownPaths }
+            .sortedBy { it.lawTitle }
+            .mapIndexed { index, law ->
+                RoppoItem(
+                    uuid = law.uuid,
+                    lawTitle = law.lawTitle,
+                    lawId = law.filename,
+                    order = index,
+                )
+            }
+        if (uncategorized.isNotEmpty()) {
+            groups += RoppoGroup(
+                uuid = "my-select-uncategorized",
+                title = "未分類",
+                order = 9999,
+                items = uncategorized,
+            )
+        }
+        return RoppoSet(
+            uuid = MY_SELECT_ID,
+            slug = "my-select",
+            name = MY_SELECT_NAME,
+            builtin = false,
+            readOnly = false,
+            order = -1,
+            groups = groups,
+        )
+    }
+
+    private fun normalizeLibraryPath(path: String?): String {
+        val trimmed = path.orEmpty().trim().trim('/')
+        return if (trimmed.isEmpty()) "/" else "/$trimmed/"
+    }
+
     private fun chooseSelected(sets: List<RoppoSet>): String {
         val saved = prefs.getString(KEY_SELECTED, "").orEmpty()
         return sets.firstOrNull { it.uuid == saved }?.uuid
+            ?: sets.firstOrNull { it.uuid == MY_SELECT_ID }?.uuid
             ?: sets.firstOrNull { !it.readOnly }?.uuid
             ?: sets.firstOrNull()?.uuid
             ?: ""
     }
 
     companion object {
+        const val MY_SELECT_ID = "my-select"
+        const val MY_SELECT_NAME = "マイセレクト六法"
         private const val KEY_SELECTED = "selected_set_id"
 
         fun factory(repository: ElawsRepository, context: Context): ViewModelProvider.Factory =

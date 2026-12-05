@@ -34,7 +34,7 @@ const OFFICIAL_SET = {
 const CUSTOM_SET = {
   uuid: 'set-custom',
   slug: '',
-  name: 'マイセレクト六法',
+  name: '税法六法',
   builtin: false,
   readOnly: false,
   order: 1,
@@ -207,6 +207,52 @@ test.describe('File browser — 六法セット', () => {
     const tabs = page.getByTestId('roppo-set-modal');
     await expect(tabs.locator('[data-tab-law-id="REMOTE1"]')).toBeVisible();
     await expect(tabs.locator('[data-tab-law-id="REMOTE1"]')).toContainText('リモート法');
+  });
+
+  test('マイセレクト六法 is the library and shows 現行最新 / 過去法 badges', async ({ page }) => {
+    const base = {
+      lawNum: '明治二十九年法律第八十九号',
+      lawTitle: '民法',
+      lawEdition: '',
+      mishikoLawNum: '',
+      filepath: '/',
+      order: 0,
+      title: '',
+      isDeleted: false,
+      addedDate: '2026-01-01T00:00:00Z',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    await page.route('**/api/laws', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({
+          count: 2,
+          laws: [
+            { ...base, uuid: 'law-old', filename: '129AC0000000089_20200401_old' },
+            { ...base, uuid: 'law-new', filename: '129AC0000000089_20260401_new' },
+          ],
+        }),
+      }),
+    );
+    await page.route('**/api/folders', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({ count: 0, folders: [] }),
+      }),
+    );
+
+    await page.goto('/');
+    await expect(page.getByTestId('file-browser')).toBeVisible();
+    await expect(page.getByText('マイセレクト六法').first()).toBeVisible();
+    await expect(page.getByText('ライブラリ')).toHaveCount(0);
+
+    const rows = page.getByTestId('folder-tree-law').filter({ hasText: '民法' });
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByText('現行最新')).toBeVisible();
+    await expect(page.getByText('過去法')).toBeVisible();
   });
 
   test('last opened law is offered as 前回の続き and can be cleared', async ({ page }) => {

@@ -329,7 +329,6 @@ private fun NaturalJumpLabel(
         textDecoration = TextDecoration.Underline,
     )
     val label = buildAnnotatedString {
-        append("第")
         withStyle(if (active == JumpField.Article) activeStyle else SpanStyle()) {
             append(article.ifEmpty { if (active == JumpField.Article) "_" else "" })
         }
@@ -341,14 +340,14 @@ private fun NaturalJumpLabel(
             }
         }
         if (active == JumpField.Paragraph || paragraph.isNotEmpty()) {
-            append(" 第")
+            append("　")
             withStyle(if (active == JumpField.Paragraph) activeStyle else SpanStyle()) {
                 append(paragraph.ifEmpty { if (active == JumpField.Paragraph) "_" else "" })
             }
             append("項")
         }
         if (active == JumpField.Item || item.isNotEmpty()) {
-            append(" 第")
+            append("　")
             withStyle(if (active == JumpField.Item) activeStyle else SpanStyle()) {
                 append(item.ifEmpty { if (active == JumpField.Item) "_" else "" })
             }

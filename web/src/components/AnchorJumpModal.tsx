@@ -239,18 +239,10 @@ export function AnchorJumpModal({ body, onClose, onJump }: Props) {
           <button
             type="button"
             onClick={backspace}
-            className="col-start-3 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
+            className="col-start-4 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
             aria-label="一文字削除"
           >
             ⌫
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="col-start-4 row-start-1 min-h-12 rounded-md border border-border bg-surface py-2 text-sm text-ink hover:bg-surface-muted"
-            aria-label="閉じる"
-          >
-            <Icon name="close" size={18} className="mx-auto" />
           </button>
 
           {DIGIT_BTNS.map(({ d, cls }) => (
@@ -323,7 +315,6 @@ function renderNaturalLabel(
 
   const parts: React.ReactNode[] = [];
   parts.push(
-    <span key="a-pre">第</span>,
     <span key="a-val" className={cls('article')}>
       {vals.article || placeholder('article')}
     </span>,
@@ -339,7 +330,7 @@ function renderNaturalLabel(
   }
   if (active === 'paragraph' || vals.paragraph) {
     parts.push(
-      <span key="p-pre"> 第</span>,
+      <span key="p-pre">　</span>,
       <span key="p-val" className={cls('paragraph')}>
         {vals.paragraph || placeholder('paragraph')}
       </span>,
@@ -348,7 +339,7 @@ function renderNaturalLabel(
   }
   if (active === 'item' || vals.item) {
     parts.push(
-      <span key="i-pre">第</span>,
+      <span key="i-pre">　</span>,
       <span key="i-val" className={cls('item')}>
         {vals.item || placeholder('item')}
       </span>,
