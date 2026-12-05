@@ -277,8 +277,8 @@ class RoppoViewModel(
         viewModelScope.launch {
             try {
                 repository.createFolder(title.trim().ifBlank { "新規フォルダ" }, parentUuid)
-                reloadData()
                 _state.update { it.copy(message = "フォルダを作成しました") }
+                reloadData()
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "フォルダを作成できませんでした") }
             }
@@ -290,8 +290,8 @@ class RoppoViewModel(
         viewModelScope.launch {
             try {
                 repository.renameFolder(uuid, title.trim())
-                reloadData()
                 _state.update { it.copy(message = "フォルダ名を変更しました") }
+                reloadData()
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "フォルダ名を変更できませんでした") }
             }
@@ -302,8 +302,8 @@ class RoppoViewModel(
         viewModelScope.launch {
             try {
                 repository.deleteFolder(uuid)
-                reloadData()
                 _state.update { it.copy(message = "フォルダを削除しました") }
+                reloadData()
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "フォルダを削除できませんでした") }
             }
@@ -314,8 +314,8 @@ class RoppoViewModel(
         viewModelScope.launch {
             try {
                 repository.setLawFolder(filename, path)
-                reloadData()
                 _state.update { it.copy(message = "法令を移動しました") }
+                reloadData()
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "法令を移動できませんでした") }
             }
@@ -326,8 +326,8 @@ class RoppoViewModel(
         viewModelScope.launch {
             try {
                 repository.deleteLaw(filename)
-                reloadData()
                 _state.update { it.copy(message = "法令を一覧から削除しました") }
+                reloadData()
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "法令を削除できませんでした") }
             }

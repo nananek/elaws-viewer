@@ -252,7 +252,6 @@ dialog {
   border-radius: 0.5rem;
   background: var(--color-bg);
   color: var(--color-ink);
-  box-shadow: 0 24px 64px rgb(31 29 26 / 0.2);
 }
 dialog::backdrop { background: rgb(31 29 26 / 0.38); }
 dialog:modal { overscroll-behavior: contain; }
@@ -281,5 +280,4 @@ dialog[open] { display: flex; flex-direction: column; }
 /* Floating help stays readable on the white reading surface. */
 .help-button {
   color: var(--color-ink);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
 }

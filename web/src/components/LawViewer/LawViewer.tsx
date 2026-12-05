@@ -423,7 +423,7 @@ export function LawViewer({ body }: Props) {
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="grid h-12 w-12 place-items-center rounded-full border border-border bg-surface text-ink shadow-lg hover:bg-surface-muted"
+          className="grid h-12 w-12 place-items-center rounded-full border border-border bg-surface text-ink hover:bg-surface-muted"
           title="法令内をテキスト検索 (/ キー)"
           aria-label="法令内検索"
           data-testid="in-law-search-button"
@@ -433,7 +433,7 @@ export function LawViewer({ body }: Props) {
         <button
           type="button"
           onClick={() => setJumpOpen(true)}
-          className="grid h-12 w-12 place-items-center rounded-full bg-accent text-white shadow-lg hover:bg-accent-strong"
+          className="grid h-12 w-12 place-items-center rounded-full bg-accent text-white hover:bg-accent-strong"
           title="条文番号ジャンプ (= キー)"
           aria-label="条文ジャンプ"
           data-testid="anchor-jump-button"

@@ -16,6 +16,7 @@ test.describe('Phase 10 PR C — navigation cleanup (#8 #9)', () => {
     for (const name of ['法令一覧', '横断検索', 'ブックマーク', 'タグ', '設定']) {
       await expect(header.getByRole('link', { name })).toBeVisible();
     }
+    await expect(header.getByTestId('global-search-button')).toContainText('法令を検索');
   });
 
   test('LawViewer no longer renders ★ ブックマーク FAB', async ({ page }) => {
@@ -32,7 +33,7 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
     await installApiMocks(page, state);
   });
 
-  test('= key opens AnchorJumpModal with 「条」「の」「項」「号」 field buttons', async ({ page }) => {
+  test('= key opens AnchorJumpModal with 「条」「枝」「項」「号」 field buttons', async ({ page }) => {
     await page.goto(`/law/${LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toHaveText('第一条');
 
@@ -46,6 +47,7 @@ test.describe('Phase 10 PR C — = AnchorJumpModal + / GlobalLawSearchModal (#4)
     await expect(modal.getByTestId('natural-label')).toContainText('条');
 
     await expect(modal.getByTestId('field-btn-article')).toHaveAttribute('aria-pressed', 'true');
+    await expect(modal.getByTestId('field-btn-of')).toHaveText('枝');
     await expect(modal.getByTestId('field-btn-of')).toBeDisabled();
     await expect(modal.getByTestId('field-btn-paragraph')).toBeDisabled();
     await expect(modal.getByTestId('field-btn-item')).toBeDisabled();

@@ -204,9 +204,37 @@ test.describe('Floating law actions', () => {
     expect(jump.x).toBeGreaterThan(PHONE.width / 2);
     expect(search.x).toBeGreaterThan(PHONE.width / 2);
 
-    // Help aligns with the text column's left edge.
+    // On phone there is no gutter; help sits at the viewport's left edge.
     expect(Math.abs(help.x - (lawBody.x + 16))).toBeLessThanOrEqual(2);
     expect(help.y).toBeGreaterThan(PHONE.height * 0.7);
     expect(jump.y).toBeGreaterThan(PHONE.height * 0.5);
+  });
+
+  test('help stays in the left gutter, clear of the text column, on wide screens', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
+    await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
+
+    const helpButton = page.getByTestId('shortcut-help-button');
+    const help = await helpButton.boundingBox();
+    if (!help) throw new Error('help button missing');
+    const textLeft = await page.locator('.law-body').evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.left + Number.parseFloat(getComputedStyle(el).paddingLeft);
+    });
+
+    expect(help.x + help.width).toBeLessThanOrEqual(textLeft - 8);
+  });
+
+  test('help never sits over the TOC sidebar at tablet widths', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 900 });
+    await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
+    await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
+
+    const help = await page.getByTestId('shortcut-help-button').boundingBox();
+    const sidebar = await page.locator('aside').first().boundingBox();
+    if (!help || !sidebar) throw new Error('help button or sidebar missing');
+
+    expect(help.x).toBeGreaterThanOrEqual(sidebar.x + sidebar.width);
   });
 });

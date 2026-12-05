@@ -30,7 +30,7 @@ export function SelectionMenu({ x, y, bottom, onPick, onDismiss }: Props) {
     <div
       role="dialog"
       data-testid="selection-menu"
-      className={`fixed z-50 flex max-w-[calc(100vw-0.5rem)] -translate-x-1/2 flex-col gap-2 rounded-md border border-border bg-surface p-2 shadow-md ${translateY}`}
+      className={`fixed z-50 flex max-w-[calc(100vw-0.5rem)] -translate-x-1/2 flex-col gap-2 rounded-md border border-border bg-surface p-2 ${translateY}`}
       style={{ left: x, top }}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -45,7 +45,7 @@ export function SelectionMenu({ x, y, bottom, onPick, onDismiss }: Props) {
               title={`マーカー ${spec.color} (style=${s})`}
               aria-label={`マーカー ${spec.color}`}
               data-testid={`style-chip-${s}`}
-              className="h-11 w-11 rounded border border-border shadow-sm"
+              className="h-11 w-11 rounded border border-border"
               style={{ background: spec.hex }}
             />
           );

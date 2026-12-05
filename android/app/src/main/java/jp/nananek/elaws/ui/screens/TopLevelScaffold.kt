@@ -6,8 +6,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import jp.nananek.elaws.ui.components.ElawsBottomBar
@@ -40,7 +40,7 @@ fun TopLevelScaffold(
                     }
                     if (onOpenTabs != null) {
                         IconButton(onClick = onOpenTabs) {
-                            Icon(Icons.AutoMirrored.Outlined.List, contentDescription = "タブ")
+                            Icon(Icons.Outlined.Tab, contentDescription = "タブ")
                         }
                     }
                     actions()

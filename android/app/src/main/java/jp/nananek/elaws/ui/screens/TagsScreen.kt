@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +45,11 @@ import jp.nananek.elaws.data.TagEntity
 import jp.nananek.elaws.ui.components.EmptyState
 import jp.nananek.elaws.ui.components.ErrorBanner
 import jp.nananek.elaws.ui.components.LoadingState
+import jp.nananek.elaws.ui.components.showBrief
 import jp.nananek.elaws.ui.theme.ElawsMuted
 import jp.nananek.elaws.ui.theme.tagColor
 import jp.nananek.elaws.ui.viewmodel.TagsViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun TagsScreen(
@@ -58,14 +61,13 @@ fun TagsScreen(
     val vm: TagsViewModel = viewModel(factory = TagsViewModel.factory(repository))
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var renameTarget by remember { mutableStateOf<TagEntity?>(null) }
 
     LaunchedEffect(state.message) {
-        val message = state.message
-        if (message != null) {
-            snackbar.showSnackbar(message)
-            vm.consumeMessage()
-        }
+        val message = state.message ?: return@LaunchedEffect
+        vm.consumeMessage()
+        scope.launch { snackbar.showBrief(message) }
     }
 
     TopLevelScaffold(
