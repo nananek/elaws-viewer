@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -69,7 +68,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -177,9 +175,6 @@ fun LawScreen(
                     IconButton(onClick = onOpenTabs) {
                         Icon(Icons.AutoMirrored.Outlined.List, contentDescription = "タブ")
                     }
-                    IconButton(onClick = { showSearch = true }) {
-                        Icon(Icons.Outlined.Search, contentDescription = "法令内検索")
-                    }
                     IconButton(onClick = { showToc = true }) {
                         Icon(Icons.Outlined.FormatListBulleted, contentDescription = "目次")
                     }
@@ -233,13 +228,24 @@ fun LawScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (!state.loading && state.error == null && state.body != null) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
+                Column(
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     ExtendedFloatingActionButton(
                         onClick = { showJump = true },
                         containerColor = ElawsAccent,
                         contentColor = Color.White,
                         icon = { Icon(Icons.Outlined.Dialpad, contentDescription = null) },
                         text = { Text("条文ジャンプ") },
+                    )
+                    ExtendedFloatingActionButton(
+                        onClick = { showSearch = true },
+                        containerColor = ElawsSurface,
+                        contentColor = ElawsInk,
+                        icon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        text = { Text("検索") },
                     )
                 }
             }
@@ -602,7 +608,7 @@ fun LawScreen(
     }
 
     if (showJump) {
-        ArticleJumpDialog(
+        AnchorJumpDialog(
             documentAnchors = state.document?.anchorIndex?.keys ?: emptySet(),
             onDismiss = { showJump = false },
             onJump = { anchor ->
@@ -715,71 +721,4 @@ private fun HighlightRow(
             Text("メモ: $it", style = MaterialTheme.typography.bodyMedium, color = ElawsMuted)
         }
     }
-}
-
-@Composable
-private fun ArticleJumpDialog(
-    documentAnchors: Set<String>,
-    onDismiss: () -> Unit,
-    onJump: (String) -> Unit,
-    onNotFound: () -> Unit,
-) {
-    var article by rememberSaveable { mutableStateOf("") }
-    var sub by rememberSaveable { mutableStateOf("") }
-    var paragraph by rememberSaveable { mutableStateOf("") }
-    var item by rememberSaveable { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("条文ジャンプ") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField(article, { article = it }, "条", Modifier.weight(1f))
-                    NumberField(sub, { sub = it }, "の", Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField(paragraph, { paragraph = it }, "項", Modifier.weight(1f))
-                    NumberField(item, { item = it }, "号", Modifier.weight(1f))
-                }
-                Text("例: 条400 / 条899 の2 / 第2条 第1項 第3号", style = MaterialTheme.typography.bodyMedium, color = ElawsMuted)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val a = article.toIntOrNull()
-                    if (a == null) {
-                        onNotFound()
-                        return@TextButton
-                    }
-                    var anchor = "条$a"
-                    sub.toIntOrNull()?.let { anchor += "_$it" }
-                    paragraph.toIntOrNull()?.let { anchor += "/項$it" }
-                    item.toIntOrNull()?.let { anchor += "/号$it" }
-                    if (anchor in documentAnchors) onJump(anchor) else onNotFound()
-                },
-            ) { Text("移動") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-    )
-}
-
-@Composable
-private fun NumberField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { input -> onValueChange(input.filter { it.isDigit() }.take(4)) },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = modifier,
-    )
 }
