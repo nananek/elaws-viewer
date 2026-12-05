@@ -1,6 +1,6 @@
 /**
  * Style number → visual highlight color mapping.
- * Single source of truth, mirrored in CLAUDE.md.
+ * Single source of truth, mirrored in AGENTS.md.
  */
 
 export type StyleKind = 'marker' | 'underline' | 'special';

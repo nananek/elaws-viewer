@@ -66,6 +66,7 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
     val builder = SpannableStringBuilder()
     val runs = mutableListOf<LawRun>()
     val anchorOffsets = mutableMapOf<String, Int>()
+    val nodeRanges = mutableMapOf<String, TextRange>()
 
     fun em(value: Float): Int = with(density) { (16f * value).sp.toPx().toInt() }
 
@@ -117,6 +118,7 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
     }
 
     fun walk(node: LawNode, depth: Int) {
+        val firstRun = runs.size
         when (node.kind) {
             "lawTitle" -> appendBlock(
                 node.anchor, node.kind, 0f, 0f,
@@ -154,6 +156,7 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
                     )
                 }
                 if (title != null) {
+                    val inlineStart = runs.size
                     val specs = mutableListOf(
                         RunSpec(title.text, title.anchor, title.row, gothic = true, bold = true),
                     )
@@ -181,15 +184,22 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
                         firstParagraph.children
                             .filter { it.kind == "item" }
                             .forEach { walk(it, depth) }
+                        val inlineRuns = runs.subList(inlineStart, runs.size)
+                        if (inlineRuns.size > 1) {
+                            nodeRanges.putIfAbsent(
+                                firstParagraph.anchor,
+                                TextRange(inlineRuns[1].start, inlineRuns.last().end),
+                            )
+                        }
                     }
                 } else if (firstParagraph != null) {
-                    buildParagraph(firstParagraph, depth, ::appendBlock, ::walk, anchorOffsets)
+                    walk(firstParagraph, depth)
                 }
                 for (child in children) {
                     when (child.kind) {
                         "articleCaption", "articleTitle" -> Unit
                         "paragraph" -> if (child !== firstParagraph) {
-                            buildParagraph(child, depth, ::appendBlock, ::walk, anchorOffsets)
+                            walk(child, depth)
                         }
                         else -> walk(child, depth)
                     }
@@ -235,64 +245,30 @@ fun buildLawText(body: LawBody, density: Density): LawTextBuild {
                 node.children.forEach { walk(it, depth) }
             }
         }
+        val lastRun = runs.size
+        if (lastRun > firstRun) {
+            nodeRanges.putIfAbsent(
+                node.anchor,
+                TextRange(runs[firstRun].start, runs[lastRun - 1].end),
+            )
+        }
     }
 
     body.nodes.forEach { walk(it, 0) }
     resolveContainerOffsets(body.nodes, runs, anchorOffsets)
-    val ranges = buildAnchorRanges(body.nodes, runs)
+    val anchorRanges = mutableMapOf<String, TextRange>()
+    nodeRanges.forEach { (anchor, range) ->
+        if (anchor.isNotBlank()) anchorRanges[anchor] = range
+    }
+    runs.forEach { run ->
+        anchorRanges.putIfAbsent(run.anchor, TextRange(run.start, run.end))
+    }
     return LawTextBuild(
         text = builder,
-        index = LawTextIndex(builder.toString(), ranges),
+        index = LawTextIndex(builder.toString(), anchorRanges),
         runs = runs,
         anchorOffsets = anchorOffsets,
     )
-}
-
-/**
- * Node anchor → the text range covered by that node's runs.
- *
- * Runs only exist for text-bearing nodes, but legacy selections often point at
- * a container anchor such as `条176` (article) or `条1/項3/頭` (paragraph
- * number). Keeping a range for every node lets the renderer resolve those
- * anchors without guessing. Multiple runs under one anchor are merged.
- */
-private fun buildAnchorRanges(
-    nodes: List<LawNode>,
-    runs: List<LawRun>,
-): Map<String, TextRange> {
-    val byAnchor = runs.groupBy { it.anchor }
-    val ranges = mutableMapOf<String, TextRange>()
-
-    fun merge(anchor: String, range: TextRange) {
-        if (anchor.isBlank()) return
-        val current = ranges[anchor]
-        ranges[anchor] = if (current == null) {
-            range
-        } else {
-            TextRange(minOf(current.start, range.start), maxOf(current.end, range.end))
-        }
-    }
-
-    fun walk(node: LawNode): TextRange? {
-        var start = Int.MAX_VALUE
-        var end = -1
-        byAnchor[node.anchor]?.forEach { run ->
-            start = minOf(start, run.start)
-            end = maxOf(end, run.end)
-        }
-        for (child in node.children) {
-            val childRange = walk(child) ?: continue
-            start = minOf(start, childRange.start)
-            end = maxOf(end, childRange.end)
-        }
-        if (start == Int.MAX_VALUE || end <= start) return null
-        val range = TextRange(start, end)
-        merge(node.anchor, range)
-        return range
-    }
-
-    nodes.forEach { walk(it) }
-    return ranges
 }
 
 private fun resolveContainerOffsets(

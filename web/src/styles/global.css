@@ -277,3 +277,9 @@ dialog[open] { display: flex; flex-direction: column; }
 }
 
 .heading-gothic { font-family: var(--font-gothic); }
+
+/* Floating help stays readable on the white reading surface. */
+.help-button {
+  color: var(--color-ink);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+}

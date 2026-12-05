@@ -1,133 +1,142 @@
 # elaws-viewer
 
-e-Gov 法令API v2 から日本の法令本文を取得し、ハイライト・下線・タグ・ブックマーク・メモを
-管理する個人用の法令ビューア。Tailscale 内 LAN で常時稼働させ、PC・iPhone・iPad・
-Android から使うことを想定しています。
+e-Gov 法令API v2 の法令本文を取得し、条文の閲覧と注釈を管理する個人用ビューアです。
+Web / PWA と Android で同じ SQLite データを使います。Tailscale 内の LAN に置いて、
+PC・スマートフォンから常時利用する構成を想定しています。
 
 ## 主な機能
 
-- e-Gov 法令API v2 から法令を取得して構造化表示
-- e-Gov マークアップに沿った六法組版（条文番号 + 第1項を同じ行、項番号は e-Gov 表記、号はぶら下げ）
-- 条文番号ジャンプ（`123` / `第百二十三条` / `2の7` を受け付け）
-- 7色マーカー + 7色下線 + 暗記隠しグレーマーカー
-- ブックマーク（フォルダ整理）、タグ
-- 法令内検索・横断全文検索
-- タブで複数法令を同時に開く
-- オフライン PWA（ホーム画面追加可）
-- JSON エクスポート / インポート
-- 単一ユーザーのパスワード認証（Cookie + Bearer トークン）
+- 司法試験六法・予備試験六法・マイセレクト六法・自作セットの切り替え
+- セットとライブラリを分けたファイルブラウザ
+  - 科目グループ、フォルダ、パンくず、リスト / グリッド表示
+  - フォルダの作成・改名・削除、法令の移動・削除
+- e-Gov マークアップに沿った六法組版
+- マーカー、下線、暗記隠し、ブックマーク、タグ、メモ
+- 条文番号ジャンプ（PC テンキー対応）
+- 法令内検索、横断全文検索、法令名検索
+- 現在の六法セットを中心にしたタブ一覧と一時タブ
+- 最後に開いた法令をホームから再開
+- PWA、Android アプリ、自前 F-Droid リポジトリ
+- JSON エクスポート / インポート、自動バックアップ
 
-## 動作環境
+## 構成
 
-- Go 1.27（サーバー）
-- Node.js 22 LTS（Web のビルドのみ）
-- Docker（本番デプロイ）
-- ストレージ: 数十 MB 程度（法令 XML / SQLite）
-
-## 技術スタック
-
-| レイヤ | 採用 |
+| ディレクトリ | 内容 |
 |---|---|
-| サーバー | Go 1.27 + 標準 `net/http` |
-| フロント | Vite + React 19 + TypeScript |
-| ルーティング | TanStack Router |
-| 状態管理 | TanStack Query + Zustand |
-| UI | Tailwind v4 |
-| 永続化 | SQLite (`modernc.org/sqlite`) |
-| XML | `encoding/xml` |
-| デプロイ | Docker + docker compose |
+| `server/` | Go 1.27 の HTTP サーバーと SQLite 永続化 |
+| `web/` | Vite + React 19 の Web / PWA |
+| `shared/` | Web と生成スクリプトで共有する型・六法リスト・組版定義 |
+| `android/` | Kotlin + Jetpack Compose の Android クライアント |
+| `docker/` | Dockerfile と compose の雛形 |
+| `docs/` | API 仕様、設計判断、F-Droid 手順 |
+| `realm-reader/` | 旧 Realm データの一度きりの移行用スクリプト |
+
+技術スタックは Go + `net/http`、SQLite (`modernc.org/sqlite`)、
+Vite + React 19 + TanStack Router / Query / Zustand、Tailwind CSS です。
+
+## 必要なもの
+
+- Go 1.27
+- Node.js 22 LTS と pnpm 11
+- Docker（デプロイする場合）
+- Android SDK 35 と JDK 17（Android をビルドする場合）
 
 ## セットアップ
 
 ```bash
-# 依存（Web のビルド用）
 pnpm install
 
-# 認証情報
-cp .env.example .env
+# pnpm dev は server/ で Go を起動するため、server/.env を読みます。
+cp .env.example server/.env
+
+# パスワードハッシュを生成して server/.env に設定
 printf '%s' 'your-password' | (cd server && go run ./cmd/elaws hash-password)
-# 出力されたハッシュを .env の ELAWS_PASSWORD_HASH に貼る
 ```
 
-開発サーバー（Go=3000, Vite=5173）:
+`server/.env` の `ELAWS_DATA_DIR` / `ELAWS_WEB_DIR` は、実行するディレクトリ
+から見た相対パスです。リポジトリ直下の `storage/` を使う場合は
+`ELAWS_DATA_DIR=../storage`、`ELAWS_WEB_DIR=../web/dist` にします。
+Docker では `--env-file` または compose の `env_file` で別の `.env` を渡します。
+
+開発サーバーを起動します。
 
 ```bash
 pnpm dev
 ```
 
-Web は `http://localhost:5173`、API は `http://localhost:3000/api/v1` です。
-Vite が `/api` を Go サーバーへプロキシします。
+- Web: `http://localhost:5173`
+- API: `http://localhost:3000/api/v1`
 
-テスト:
+Vite が `/api` を Go サーバーへプロキシします。本番では Go サーバーが
+`web/dist` を配信します。
+
+## テスト
 
 ```bash
-pnpm test          # Go + Web unit
-pnpm typecheck     # Go vet + Web tsc
+pnpm test
+pnpm typecheck
 pnpm --filter @elaws/web run test:e2e
+
+cd android
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 ```
 
-## 認証
-
-`.env` の `ELAWS_USERNAME` と `ELAWS_PASSWORD_HASH` で単一ユーザー認証します。
-Web は HttpOnly Cookie、Android などのネイティブクライアントは Bearer トークンを使います。
+公式六法リストの Android アセットは `shared/src/roppoSets.ts` から生成します。
+変更した場合は次を実行し、生成物もコミットしてください。CI で差分を検査します。
 
 ```bash
-# ログイン
+pnpm --filter @elaws/shared run export:roppo
+```
+
+## ログインと API
+
+`.env` の `ELAWS_USERNAME` と `ELAWS_PASSWORD_HASH` で単一ユーザー認証します。
+Web は HttpOnly Cookie、Android などのネイティブクライアントは Bearer トークンを
+使います。
+
+```bash
 curl -sS -X POST http://localhost:3000/api/v1/auth/login \
   -H 'content-type: application/json' \
   -d '{"username":"me","password":"..."}'
 
-# 認証付きリクエスト
 curl -sS http://localhost:3000/api/v1/laws \
   -H "Authorization: Bearer <token>"
 ```
 
-詳細は [docs/api/android.md](docs/api/android.md) と
-[docs/api/openapi.yaml](docs/api/openapi.yaml) を参照してください。
+API の詳細は [docs/api/openapi.yaml](docs/api/openapi.yaml) と
+[docs/api/android.md](docs/api/android.md) を参照してください。
 
 ## デプロイ
 
-```bash
-# storage をコンテナの UID 65532 から書き込めるようにする
-sudo chown -R 65532:65532 storage
-
-docker compose -f docker/docker-compose.yml up -d --build
-tailscale serve --bg --https=443 http://localhost:3000
-```
-
-GHCR の事前ビルド済みイメージを使う場合 (`main` 追従 / linux/amd64):
+GitHub Actions で `ghcr.io/nananek/elaws-viewer` のイメージをビルドします。
+`main` へ push すると `latest` と `main`、`v*` タグではバージョンタグが付きます。
 
 ```bash
-docker pull ghcr.io/nananek/elaws-viewer:main
-docker run -d --restart unless-stopped \
+sudo mkdir -p /srv/elaws/storage
+sudo chown -R 65532:65532 /srv/elaws/storage
+
+# /srv/elaws/.env を用意してから
+docker pull ghcr.io/nananek/elaws-viewer:latest
+docker rm -f elaws-viewer 2>/dev/null || true
+docker run -d --name elaws-viewer --restart unless-stopped \
   -p 127.0.0.1:3000:3000 \
-  -v "$PWD/storage:/app/storage" \
-  --env-file .env \
-  ghcr.io/nananek/elaws-viewer:main
+  -v /srv/elaws/storage:/app/storage \
+  --env-file /srv/elaws/.env \
+  ghcr.io/nananek/elaws-viewer:latest
 ```
 
-## 旧 Realm データの移行
+`docker/docker-compose.yml` は compose 用の雛形です。配置先に合わせて
+`env_file` と `volumes` のパスを調整してください。
 
-以前の Node 実装は `storage/annotations.realm` にアノテーションを保存していました。
-現在は SQLite (`storage/cache.db`) を使います。既存データは一度だけ JSON に書き出して
-取り込めます。
-
-```bash
-cd realm-reader
-npm install
-node export-all.js ../storage/annotations.realm ../storage/annotations.json
-cd ..
-(cd server && go run ./cmd/elaws import-json ../storage/annotations.json)
-```
-
-法令本文のキャッシュと開いているタブは `storage/cache.db` にそのまま残るため、
-再ダウンロードは不要です。Realm の継続的な相互運用は行いません。
+Tailscale で公開する場合は、ホスト側で `tailscale serve` を設定するか、
+compose の tailscale sidecar と同じ network namespace で動かします。
+ヘルスチェックは `http://127.0.0.1:3000/api/health` です。
 
 ## Android / F-Droid
 
-Android アプリは `android/` にあります。Kotlin + Jetpack Compose で、Web と同じ配色・余白・文字組みを使っています。
-
-本文はネイティブ `TextView` で描画し、Web と同じ任意範囲のハイライト・下線・暗記隠しに対応します。長押しの選択メニューからハイライト・ブックマーク・タグを追加でき、フォルダ整理、タグ名変更、複数法令のタブ、JSON エクスポート / インポート、手動バックアップも Web と共通の API を使います。
+Android アプリは `android/` にあります。Web と同じ六法セット、ファイルブラウザ、
+タブシート、ハイライト、条文ジャンプを使えます。
 
 F-Droid リポジトリ:
 
@@ -138,15 +147,7 @@ https://nananek.github.io/elaws-viewer/fdroid/repo
 ![F-Droid リポジトリ登録用 QR](docs/fdroid-repo-qr.png)
 
 F-Droid の「リポジトリ」画面で QR コードを読み取るか、上の URL を追加してください。
-ビルド、署名、Pages へのデプロイ手順は [docs/fdroid.md](docs/fdroid.md) にあります。
-
-開発用ビルド:
-
-```bash
-cd android
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
-```
+ビルド、署名、Pages へのデプロイは [docs/fdroid.md](docs/fdroid.md) を参照してください。
 
 debug ビルドの接続先初期値は `http://10.0.2.2:3000`（エミュレータからホスト）です。
 実機ではログイン画面で Tailscale 経由の HTTPS URL を入力します。
@@ -155,19 +156,41 @@ debug ビルドの接続先初期値は `http://10.0.2.2:3000`（エミュレー
 
 | キー | 動作 |
 |---|---|
-| `?` | 法令名検索 |
-| `/` | 法令内テキスト検索 |
-| `g 数字 Enter` | 第N条にジャンプ (例 `g 400 Enter`) |
-| `g 数字 の 数字 Enter` | 枝条にジャンプ (例 `g 2 の 7 Enter` → 第2条の7) |
-| `j / k` | 次/前の最小単位へフォーカス移動 |
+| `g /` | ショートカットヘルプを開く / 閉じる |
+| `?` | 法令名検索を開く |
+| `/` | 表示中の法令をテキスト検索 |
+| `=` | 条文番号ジャンプを開く |
+| `0–9` | ジャンプの数字入力 |
+| `+` | 条の枝番（の）へ |
+| `.` | 次の欄（項・号）へ |
+| `Enter` | ジャンプ / 検索の決定 |
+| `j / k` | 次 / 前の最小単位へフォーカス移動 |
 | `f / b` | 1ページ送り / 戻し |
-| `Esc` | 入力解除 / モーダルを閉じる |
+| `Esc` | モーダルや入力欄を閉じる |
 
-## バックアップ
+## データとバックアップ
 
-サーバー起動中、毎日 03:00 JST に `storage/backups/elaws-YYYYMMDD.db` を
-`VACUUM INTO` で生成し、直近 14 日分を保持します。
-手動実行は `curl -X POST http://localhost:3000/api/v1/backup`（認証必要）。
+- データベース: `storage/cache.db`（SQLite, WAL）
+- 自動バックアップ: 毎日 03:00 JST に `storage/backups/elaws-YYYYMMDD.db` を生成し、
+  直近 14 日分を保持
+- 手動バックアップ: `POST /api/v1/backup`（認証が必要）
+
+法令本文、タブ、六法セット、注釈はすべて同じデータベースに入ります。
+
+## 旧 Realm データ
+
+以前の Node 実装は `storage/annotations.realm` に注釈を保存していました。
+現在は SQLite を使います。移行は一度だけ行います。
+
+```bash
+cd realm-reader
+npm install
+node export-all.js ../storage/annotations.realm ../storage/annotations.json
+cd ..
+(cd server && go run ./cmd/elaws import-json ../storage/annotations.json)
+```
+
+Realm との継続的な相互運用は行いません。
 
 ## ライセンス
 

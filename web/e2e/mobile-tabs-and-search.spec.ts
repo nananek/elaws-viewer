@@ -190,16 +190,23 @@ test.describe('Floating law actions', () => {
     await page.goto(`/law/${REAL_KENPO_LAW_ID}`);
     await expect(page.locator('[data-anchor="条1/頭"]')).toBeVisible();
 
-    const help = await page.getByTestId('shortcut-help-button').boundingBox();
+    const helpButton = page.getByTestId('shortcut-help-button');
+    await expect(helpButton).toBeVisible();
+    const help = await helpButton.boundingBox();
     const jump = await page.getByTestId('anchor-jump-button').boundingBox();
     const search = await page.getByTestId('in-law-search-button').boundingBox();
-    if (!help || !jump || !search) throw new Error('floating button missing');
+    const lawBody = await page.locator('.law-body').boundingBox();
+    if (!help || !jump || !search || !lawBody) throw new Error('floating button missing');
 
-    expect(help.x + help.width).toBeLessThanOrEqual(PHONE.width / 2);
+    // Search is left of jump, both icons sit on the same row at bottom-right.
+    expect(search.x).toBeLessThan(jump.x);
+    expect(Math.abs(search.y - jump.y)).toBeLessThan(4);
     expect(jump.x).toBeGreaterThan(PHONE.width / 2);
     expect(search.x).toBeGreaterThan(PHONE.width / 2);
+
+    // Help aligns with the text column's left edge.
+    expect(Math.abs(help.x - (lawBody.x + 16))).toBeLessThanOrEqual(2);
     expect(help.y).toBeGreaterThan(PHONE.height * 0.7);
     expect(jump.y).toBeGreaterThan(PHONE.height * 0.5);
-    expect(search.y).toBeGreaterThan(PHONE.height * 0.5);
   });
 });
