@@ -84,7 +84,8 @@ export function LawRevisionsModal({
   );
 
   const downloadMutation = useMutation({
-    mutationFn: (revisionId: string) => downloadLaw(baseLawId, revisionId),
+    // Opening a specific revision from the history pins it to that revision.
+    mutationFn: (revisionId: string) => downloadLaw(baseLawId, revisionId, false, false),
   });
 
   function openRevision(filename: string) {

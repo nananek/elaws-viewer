@@ -147,8 +147,14 @@ class ElawsRepository(
         lawId: String,
         revisionId: String? = null,
         temporary: Boolean = false,
+        autoLatest: Boolean? = null,
     ): DownloadResponse = call {
-        it.downloadLaw(lawId, revisionId, if (temporary) 1 else null)
+        it.downloadLaw(
+            lawId,
+            revisionId,
+            if (temporary) 1 else null,
+            autoLatest?.let { enabled -> if (enabled) 1 else 0 },
+        )
     }.also {
         synchronized(bodyCacheLock) { bodyCache.remove(it.lawId) }
     }

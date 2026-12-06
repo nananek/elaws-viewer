@@ -72,12 +72,16 @@ class AddLawViewModel(
         _state.update { it.copy(revisionsFor = null, revisions = emptyList()) }
     }
 
-    fun download(item: EgovLawItem, revisionId: String? = null) {
+    fun download(item: EgovLawItem, revisionId: String? = null, autoLatest: Boolean? = null) {
         if (_state.value.downloading) return
         viewModelScope.launch {
             _state.update { it.copy(downloading = true, error = null) }
             try {
-                val response = repository.downloadLaw(item.law_info.law_id, revisionId)
+                val response = repository.downloadLaw(
+                    item.law_info.law_id,
+                    revisionId,
+                    autoLatest = autoLatest,
+                )
                 _state.update {
                     it.copy(
                         downloading = false,

@@ -37,6 +37,7 @@ interface ElawsApi {
         @Path("lawId") lawId: String,
         @Query("revisionId") revisionId: String? = null,
         @Query("temporary") temporary: Int? = null,
+        @Query("autoLatest") autoLatest: Int? = null,
     ): DownloadResponse
 
     @GET("laws/{lawId}/body")

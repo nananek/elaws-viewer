@@ -349,6 +349,14 @@ func (s *Store) UpsertDownloadedLaw(lawNum, lawTitle, lawEdition, filename strin
 	return uuid, err
 }
 
+func (s *Store) SetDownloadedLawAutoLatest(filename string, autoLatest bool) error {
+	_, err := s.db.Exec(
+		`UPDATE downloads SET auto_latest = ?, updated_at = ? WHERE filename = ?`,
+		boolInt(autoLatest), nowISO(), filename,
+	)
+	return err
+}
+
 func (s *Store) SoftDeleteDownloadedLaw(filename string) (bool, error) {
 	res, err := s.db.Exec(`UPDATE downloads SET is_deleted = 1, updated_at = ? WHERE filename = ? AND is_deleted = 0`,
 		nowISO(), filename)

@@ -27,10 +27,12 @@ export function downloadLaw(
   lawId: string,
   revisionId?: string,
   temporary = false,
+  autoLatest?: boolean,
 ): Promise<DownloadResponse> {
   const params = new URLSearchParams();
   if (revisionId) params.set('revisionId', revisionId);
   if (temporary) params.set('temporary', '1');
+  if (autoLatest !== undefined) params.set('autoLatest', autoLatest ? '1' : '0');
   const qs = params.toString() ? `?${params.toString()}` : '';
   return apiPost<DownloadResponse>(
     `/api/laws/${encodeURIComponent(lawId)}/download${qs}`,
