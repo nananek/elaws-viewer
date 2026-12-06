@@ -266,6 +266,13 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	// Built-in sets always follow e-Gov's current revision. Keep existing rows
+	// consistent even before the next client-side ensure call.
+	if _, err := s.db.Exec(`
+		UPDATE roppo_set_items SET auto_latest = 1
+		WHERE set_uuid IN (SELECT uuid FROM roppo_sets WHERE read_only = 1)`); err != nil {
+		return err
+	}
 
 	// Default tag slots. Titles are user-editable from the タグ page.
 	for i := 0; i < 8; i++ {
