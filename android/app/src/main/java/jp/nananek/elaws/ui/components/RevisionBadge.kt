@@ -31,3 +31,15 @@ fun RevisionBadge(status: RevisionStatus, modifier: Modifier = Modifier) {
             .padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }
+
+@Composable
+fun AutoLatestBadge(modifier: Modifier = Modifier) {
+    Text(
+        "自動最新",
+        style = MaterialTheme.typography.labelSmall,
+        color = ElawsAccent,
+        modifier = modifier
+            .background(ElawsAccentSoft, RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}

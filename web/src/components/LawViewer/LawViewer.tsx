@@ -431,7 +431,10 @@ export function LawViewer({ body }: Props) {
         {revisionsOpen && (
           <LawRevisionsModal
             open
-            body={body}
+            lawId={body.lawId}
+            lawTitle={body.lawTitle}
+            lawNum={body.lawNum}
+            currentRevisionId={body.lawId}
             onClose={() => setRevisionsOpen(false)}
           />
         )}

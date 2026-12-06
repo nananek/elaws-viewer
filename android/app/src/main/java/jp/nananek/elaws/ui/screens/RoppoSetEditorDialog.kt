@@ -48,6 +48,7 @@ import jp.nananek.elaws.data.RoppoGroupInput
 import jp.nananek.elaws.data.RoppoItemInput
 import jp.nananek.elaws.data.RoppoSet
 import jp.nananek.elaws.ui.components.ElawsTopAppBar
+import jp.nananek.elaws.ui.components.AutoLatestBadge
 import jp.nananek.elaws.ui.components.RevisionBadge
 import jp.nananek.elaws.ui.theme.ElawsAccent
 import jp.nananek.elaws.ui.theme.ElawsAccentSoft
@@ -66,6 +67,7 @@ private data class EditItem(
     val key: String,
     val title: String,
     val lawId: String?,
+    val autoLatest: Boolean = false,
 )
 
 private data class EditGroup(
@@ -107,6 +109,7 @@ fun RoppoSetEditorDialog(
                             key = item.uuid.ifBlank { "item-${group.uuid}-$index" },
                             title = item.lawTitle,
                             lawId = item.lawId,
+                            autoLatest = item.autoLatest,
                         )
                     },
                 )
@@ -116,7 +119,7 @@ fun RoppoSetEditorDialog(
     val drafts = remember { mutableStateMapOf<String, String>() }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    fun addItem(groupKey: String, title: String, lawId: String? = null) {
+    fun addItem(groupKey: String, title: String, lawId: String? = null, autoLatest: Boolean = false) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
         val law = lawId?.let { id -> laws.firstOrNull { it.filename == id } }
@@ -129,6 +132,7 @@ fun RoppoSetEditorDialog(
                         key = "new-${System.nanoTime()}",
                         title = law?.lawTitle ?: trimmed,
                         lawId = law?.filename ?: lawId,
+                        autoLatest = autoLatest,
                     ),
                 )
             }
@@ -157,7 +161,11 @@ fun RoppoSetEditorDialog(
                                             RoppoGroupInput(
                                                 title = group.title.trim(),
                                                 items = group.items.map {
-                                                    RoppoItemInput(it.title, it.lawId)
+                                                    RoppoItemInput(
+                                                        lawTitle = it.title,
+                                                        lawId = if (it.autoLatest) null else it.lawId,
+                                                        autoLatest = it.autoLatest,
+                                                    )
                                                 },
                                             )
                                         },
@@ -241,18 +249,54 @@ fun RoppoSetEditorDialog(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
                                         )
-                                        val itemLaw = item.lawId?.let { id ->
-                                            laws.firstOrNull { it.filename == id }
-                                        }
-                                        if (itemLaw != null) {
-                                            Spacer(Modifier.width(6.dp))
-                                            RevisionBadge(
-                                                computeRevisionStatus(
-                                                    itemLaw.filename,
-                                                    laws.filter { it.lawNum == itemLaw.lawNum }
-                                                        .map { it.filename },
-                                                ),
+                                        Spacer(Modifier.width(6.dp))
+                                        if (item.autoLatest) {
+                                            AutoLatestBadge(
+                                                modifier = Modifier.clickable {
+                                                    groups = groups.map {
+                                                        if (it.key == group.key) {
+                                                            it.copy(items = it.items.map { row ->
+                                                                if (row.key == item.key) row.copy(autoLatest = false) else row
+                                                            })
+                                                        } else {
+                                                            it
+                                                        }
+                                                    }
+                                                },
                                             )
+                                        } else {
+                                            Text(
+                                                "自動",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ElawsMuted,
+                                                modifier = Modifier
+                                                    .background(ElawsSurfaceMuted, RoundedCornerShape(4.dp))
+                                                    .clickable {
+                                                        groups = groups.map {
+                                                            if (it.key == group.key) {
+                                                                it.copy(items = it.items.map { row ->
+                                                                    if (row.key == item.key) row.copy(autoLatest = true) else row
+                                                                })
+                                                            } else {
+                                                                it
+                                                            }
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                            )
+                                            val itemLaw = item.lawId?.let { id ->
+                                                laws.firstOrNull { it.filename == id }
+                                            }
+                                            if (itemLaw != null) {
+                                                Spacer(Modifier.width(4.dp))
+                                                RevisionBadge(
+                                                    computeRevisionStatus(
+                                                        itemLaw.filename,
+                                                        laws.filter { it.lawNum == itemLaw.lawNum }
+                                                            .map { it.filename },
+                                                    ),
+                                                )
+                                            }
                                         }
                                         IconButton(
                                             onClick = {

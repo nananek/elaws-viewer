@@ -112,7 +112,7 @@ test.describe('File browser — 六法セット', () => {
     await expect(main.getByRole('button', { name: /日本国憲法 未取得/ })).toBeVisible();
   });
 
-  test('official set badge shows 現行最新 even when an older revision is listed first', async ({ page }) => {
+  test('official set badge shows 自動最新 even when an older revision is listed first', async ({ page }) => {
     const base = {
       lawNum: '明治二十九年法律第八十九号',
       lawTitle: '民法',
@@ -146,7 +146,7 @@ test.describe('File browser — 六法セット', () => {
     const main = page.getByTestId('file-browser-content');
     await main.getByRole('button', { name: /民法/ }).last().click();
 
-    await expect(main.locator('[data-revision-status="current"]')).toHaveText('現行最新');
+    await expect(main.locator('[data-revision-status="auto"]')).toHaveText('自動最新');
     await expect(main.locator('[data-revision-status="past"]')).toHaveCount(0);
   });
 

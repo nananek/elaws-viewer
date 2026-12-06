@@ -70,6 +70,7 @@ private sealed interface LawNameHit {
 
     data class SetItem(
         val lawId: String?,
+        val autoLatest: Boolean,
         val groupTitle: String,
         val downloaded: Boolean,
         override val title: String,
@@ -128,6 +129,7 @@ fun LawNameSearchDialog(
                         add(
                             LawNameHit.SetItem(
                                 lawId = item.lawId,
+                                autoLatest = item.autoLatest,
                                 groupTitle = group.title,
                                 downloaded = findDownloadedLaw(state.laws, item.lawTitle) != null,
                                 title = item.lawTitle,
@@ -301,7 +303,11 @@ fun LawNameSearchDialog(
                                 busy = state.busyTitle == hit.title,
                                 onOpen = {
                                     when (hit) {
-                                        is LawNameHit.SetItem -> roppoViewModel.openItem(hit.title, hit.lawId, latest = state.selectedSet?.readOnly == true) {
+                                        is LawNameHit.SetItem -> roppoViewModel.openItem(
+                                            hit.title,
+                                            hit.lawId,
+                                            latest = state.selectedSet?.readOnly == true || hit.autoLatest,
+                                        ) {
                                             onOpenLaw(it)
                                             onDismiss()
                                         }

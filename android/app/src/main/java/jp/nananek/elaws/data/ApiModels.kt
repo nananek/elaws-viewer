@@ -222,6 +222,7 @@ data class RoppoItem(
     val uuid: String = "",
     val lawTitle: String,
     val lawId: String? = null,
+    val autoLatest: Boolean = false,
     val order: Int = 0,
 )
 
@@ -261,6 +262,7 @@ data class RoppoSetResponse(
 data class RoppoItemInput(
     val lawTitle: String,
     val lawId: String? = null,
+    val autoLatest: Boolean = false,
 )
 
 @Serializable

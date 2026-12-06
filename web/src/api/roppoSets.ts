@@ -5,6 +5,7 @@ export interface RoppoItem {
   uuid: string;
   lawTitle: string;
   lawId?: string;
+  autoLatest?: boolean;
   order: number;
 }
 
@@ -31,7 +32,7 @@ export interface RoppoSetInput {
   name: string;
   groups: Array<{
     title: string;
-    items: Array<{ lawTitle: string; lawId?: string | null }>;
+    items: Array<{ lawTitle: string; lawId?: string | null; autoLatest?: boolean }>;
   }>;
 }
 

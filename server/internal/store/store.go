@@ -259,6 +259,14 @@ func (s *Store) migrate() error {
 		return err
 	}
 
+	if ok, err := s.hasColumn("roppo_set_items", "auto_latest"); err != nil {
+		return err
+	} else if !ok {
+		if _, err := s.db.Exec(`ALTER TABLE roppo_set_items ADD COLUMN auto_latest INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+
 	// Default tag slots. Titles are user-editable from the タグ page.
 	for i := 0; i < 8; i++ {
 		if _, err := s.db.Exec(

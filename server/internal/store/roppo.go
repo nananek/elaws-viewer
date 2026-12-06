@@ -71,7 +71,7 @@ func (s *Store) loadRoppoGroups(set *model.RoppoSet) error {
 	for _, group := range set.Groups {
 		group.Items = make([]*model.RoppoItem, 0)
 		items, err := s.db.Query(`
-			SELECT uuid, law_title, law_id, order_index FROM roppo_set_items
+			SELECT uuid, law_title, law_id, auto_latest, order_index FROM roppo_set_items
 			WHERE group_uuid = ? ORDER BY order_index`, group.UUID)
 		if err != nil {
 			return err
@@ -79,7 +79,8 @@ func (s *Store) loadRoppoGroups(set *model.RoppoSet) error {
 		for items.Next() {
 			var item model.RoppoItem
 			var lawID sql.NullString
-			if err := items.Scan(&item.UUID, &item.LawTitle, &lawID, &item.Order); err != nil {
+			var autoLatest int
+			if err := items.Scan(&item.UUID, &item.LawTitle, &lawID, &autoLatest, &item.Order); err != nil {
 				items.Close()
 				return err
 			}
@@ -87,6 +88,7 @@ func (s *Store) loadRoppoGroups(set *model.RoppoSet) error {
 				v := lawID.String
 				item.LawID = &v
 			}
+			item.AutoLatest = autoLatest != 0
 			group.Items = append(group.Items, &item)
 		}
 		if err := items.Err(); err != nil {
@@ -132,6 +134,13 @@ func (s *Store) EnsureRoppoSets(sets []*model.RoppoSet) error {
 			}
 			if _, err := tx.Exec(`DELETE FROM roppo_set_groups WHERE set_uuid = ?`, uuid); err != nil {
 				return err
+			}
+		}
+		for _, group := range in.Groups {
+			for _, item := range group.Items {
+				if item != nil {
+					item.AutoLatest = true
+				}
 			}
 		}
 		if err := insertRoppoGroups(tx, uuid, in.Groups); err != nil {
@@ -241,9 +250,9 @@ func insertRoppoGroups(tx *sql.Tx, setUUID string, groups []*model.RoppoGroup) e
 				lawID = *item.LawID
 			}
 			if _, err := tx.Exec(`
-				INSERT INTO roppo_set_items(uuid, set_uuid, group_uuid, law_title, law_id, order_index, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				newUUID(), setUUID, groupUUID, item.LawTitle, lawID, ii, now, now); err != nil {
+				INSERT INTO roppo_set_items(uuid, set_uuid, group_uuid, law_title, law_id, auto_latest, order_index, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				newUUID(), setUUID, groupUUID, item.LawTitle, lawID, boolInt(item.AutoLatest), ii, now, now); err != nil {
 				return fmt.Errorf("insert roppo item: %w", err)
 			}
 		}

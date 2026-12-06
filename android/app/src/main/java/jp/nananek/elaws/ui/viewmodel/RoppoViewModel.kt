@@ -18,6 +18,7 @@ import jp.nananek.elaws.data.RoppoGroup
 import jp.nananek.elaws.data.RoppoSet
 import jp.nananek.elaws.data.RoppoSetInput
 import jp.nananek.elaws.util.findDownloadedLaw
+import jp.nananek.elaws.util.findLatestDownloadedLaw
 import jp.nananek.elaws.util.normalizeLawTitle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -266,6 +267,24 @@ class RoppoViewModel(
             } finally {
                 _state.update { it.copy(busyTitle = null) }
             }
+        }
+    }
+
+    /** Resolve the base law id for a set item so its revision history can open. */
+    fun resolveRevisionLawId(title: String, lawId: String?, onReady: (String?) -> Unit) {
+        val known = lawId ?: findLatestDownloadedLaw(_state.value.laws, title)?.filename
+        val base = known?.substringBefore('_')
+        if (!base.isNullOrBlank()) {
+            onReady(base)
+            return
+        }
+        viewModelScope.launch {
+            val hits = runCatching { repository.searchLaws(title) }.getOrDefault(emptyList())
+            val needle = normalizeLawTitle(title)
+            val exact = hits.firstOrNull {
+                normalizeLawTitle(it.revision_info.law_title) == needle
+            }
+            onReady(exact?.law_info?.law_id)
         }
     }
 

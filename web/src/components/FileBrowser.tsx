@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DownloadedLaw } from '@elaws/shared/types';
 import { computeRevisionStatus, REVISION_STATUS_LABEL, type RevisionStatus } from '@elaws/shared/revision';
-import type { RoppoGroup, RoppoSet } from '../api/roppoSets.js';
+import type { RoppoGroup, RoppoItem, RoppoSet } from '../api/roppoSets.js';
 import {
   type Folder,
   createFolderApi,
@@ -12,16 +12,29 @@ import {
   setLawFolderApi,
 } from '../api/folders.js';
 import { deleteLaw, downloadLaw } from '../api/laws.js';
-import { createRoppoSet } from '../api/roppoSets.js';
+import { createRoppoSet, replaceRoppoSet } from '../api/roppoSets.js';
 import { RoppoSetEditor } from './RoppoSetEditor.js';
 import { clearRecentLaw, useRecentLaw } from '../state/recent.js';
 import { MY_SELECT_ID, MY_SELECT_NAME, findDownloadedLaw, findLatestDownloadedLaw, normalizeRoppoSet, resolveLawId, useLawOpener, useRoppoLibrary } from '../state/roppo.js';
 import { AddLawModal } from './AddLawModal.js';
+import { LawRevisionsModal } from './LawRevisionsModal.js';
 import { Icon } from './Icon.js';
 
 type Browse =
   | { kind: 'library'; folderUuid: string | null }
   | { kind: 'set'; setId: string; groupUuid: string | null };
+
+interface SetVersionTarget {
+  set: RoppoSet;
+  item: RoppoItem;
+  baseLawId: string;
+  lawNum: string;
+}
+
+interface SetVersionPatch {
+  lawId: string | null;
+  autoLatest: boolean;
+}
 
 const ROOT_PATH = '/';
 
@@ -62,13 +75,20 @@ function revisionStatus(law: DownloadedLaw | undefined, laws: DownloadedLaw[]): 
   return computeRevisionStatus(law.filename, siblings);
 }
 
-function RevisionBadge({ status }: { status: RevisionStatus | null }) {
+type BadgeStatus = RevisionStatus | 'auto';
+
+function RevisionBadge({ status }: { status: BadgeStatus | null }) {
   if (!status) return null;
   const cls =
-    status === 'current' ? 'badge-accent' : status === 'past' ? 'badge-muted' : 'badge-warning';
+    status === 'current' || status === 'auto'
+      ? 'badge-accent'
+      : status === 'past'
+        ? 'badge-muted'
+        : 'badge-warning';
+  const label = status === 'auto' ? '自動最新' : REVISION_STATUS_LABEL[status];
   return (
     <span className={`badge ${cls}`} data-revision-status={status}>
-      {REVISION_STATUS_LABEL[status]}
+      {label}
     </span>
   );
 }
@@ -89,6 +109,7 @@ export function FileBrowser() {
   const [dropPath, setDropPath] = useState<string | null>(null);
   const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
   const [editingSet, setEditingSet] = useState<RoppoSet | null>(null);
+  const [versionTarget, setVersionTarget] = useState<SetVersionTarget | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const recent = useRecentLaw();
   const browseSetId = browse.kind === 'library' ? MY_SELECT_ID : browse.setId;
@@ -175,6 +196,42 @@ export function FileBrowser() {
     setBrowse({ kind: 'library', folderUuid });
     setQuery('');
     setSidebarOpen(false);
+  }
+
+  async function openVersionPicker(set: RoppoSet, item: RoppoItem) {
+    try {
+      const known = item.lawId ?? findLatestDownloadedLaw(lib.laws, item.lawTitle)?.filename;
+      const baseLawId = known?.split('_')[0] ?? await resolveLawId(item.lawTitle, item.lawId);
+      const lawNum = lib.laws.find((law) => law.filename === known)?.lawNum ?? '';
+      setVersionTarget({ set, item, baseLawId, lawNum });
+    } catch (e) {
+      alert(String(e));
+    }
+  }
+
+  async function saveSetItemVersion(target: SetVersionTarget, patch: SetVersionPatch) {
+    if (target.set.readOnly || target.set.uuid === MY_SELECT_ID) return;
+    const groups = target.set.groups.map((group) => ({
+      title: group.title,
+      items: group.items.map((item) => ({
+        lawTitle: item.lawTitle,
+        lawId: item.uuid === target.item.uuid ? patch.lawId : item.lawId ?? null,
+        autoLatest: item.uuid === target.item.uuid
+          ? patch.autoLatest
+          : item.autoLatest === true,
+      })),
+    }));
+    await replaceRoppoSet(target.set.uuid, { name: target.set.name, groups });
+    await queryClient.invalidateQueries({ queryKey: ['roppoSets'] });
+  }
+
+  async function applyAutoLatest(target: SetVersionTarget) {
+    await saveSetItemVersion(target, { lawId: null, autoLatest: true });
+    await opener.openInSet(target.item.lawTitle, null, true);
+  }
+
+  async function applyRevision(target: SetVersionTarget, revisionId: string) {
+    await saveSetItemVersion(target, { lawId: revisionId, autoLatest: false });
   }
 
   async function prepareSet(set: RoppoSet) {
@@ -432,21 +489,29 @@ export function FileBrowser() {
               {selectedGroup.items
                 .filter((item) => !query.trim() || item.lawTitle.toLowerCase().includes(query.trim().toLowerCase()))
                 .map((item) => {
-                  const law = item.lawId
-                    ? lib.laws.find((l) => l.filename === item.lawId) ??
-                      findDownloadedLaw(lib.laws, item.lawTitle)
-                    : findLatestDownloadedLaw(lib.laws, item.lawTitle);
-                  // Official sets always resolve e-Gov's current revision when
-                  // opened, so their badge must not describe an older download.
-                  const status: RevisionStatus | null = selectedSet.readOnly && law
-                    ? 'current'
+                  const autoLatest = selectedSet.readOnly || item.autoLatest === true;
+                  const law = autoLatest
+                    ? findLatestDownloadedLaw(lib.laws, item.lawTitle)
+                    : item.lawId
+                      ? lib.laws.find((l) => l.filename === item.lawId) ??
+                        findDownloadedLaw(lib.laws, item.lawTitle)
+                      : findLatestDownloadedLaw(lib.laws, item.lawTitle);
+                  const status: BadgeStatus | null = autoLatest
+                    ? 'auto'
                     : revisionStatus(law, lib.laws);
                   return (
-                    <div key={item.uuid} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-surface-muted">
+                    <div
+                      key={item.uuid}
+                      className="flex select-none items-center gap-2 rounded-md px-2 py-2 hover:bg-surface-muted"
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        void openVersionPicker(selectedSet, item);
+                      }}
+                    >
                       <Icon name="book" size={16} className="shrink-0 text-accent" />
                       <button
                         type="button"
-                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId, selectedSet.readOnly).catch((e) => alert(String(e)))}
+                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId, autoLatest).catch((e) => alert(String(e)))}
                         className="min-w-0 flex-1 text-left"
                       >
                         <span className="block truncate font-medium text-ink">{item.lawTitle}</span>
@@ -457,8 +522,23 @@ export function FileBrowser() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId, selectedSet.readOnly).catch((e) => alert(String(e)))}
+                        onClick={() => void openVersionPicker(selectedSet, item)}
+                        className="icon-btn h-9 w-9"
+                        aria-label={`${item.lawTitle} の版を選ぶ`}
+                        title="版を選ぶ（長押しでも開けます）"
+                        data-testid="set-item-revisions"
+                      >
+                        <Icon name="history" size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void opener.openInSet(item.lawTitle, item.lawId, autoLatest).catch((e) => alert(String(e)))}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          void openVersionPicker(selectedSet, item);
+                        }}
                         className="btn btn-ghost btn-sm"
+                        title="長押しで版を選択"
                       >
                         {law ? '開く' : '取得して開く'}
                       </button>
@@ -584,6 +664,22 @@ export function FileBrowser() {
             setBrowse({ kind: 'library', folderUuid: null });
             void queryClient.invalidateQueries({ queryKey: ['roppoSets'] });
           }}
+        />
+      )}
+      {versionTarget && (
+        <LawRevisionsModal
+          open
+          lawId={versionTarget.baseLawId}
+          lawTitle={versionTarget.item.lawTitle}
+          lawNum={versionTarget.lawNum}
+          pinnedRevisionId={versionTarget.item.lawId ?? null}
+          autoLatest={versionTarget.set.readOnly || versionTarget.item.autoLatest === true}
+          canSetAutoLatest={
+            !versionTarget.set.readOnly && versionTarget.set.uuid !== MY_SELECT_ID
+          }
+          onAutoLatest={() => applyAutoLatest(versionTarget)}
+          onSelectRevision={(revisionId) => applyRevision(versionTarget, revisionId)}
+          onClose={() => setVersionTarget(null)}
         />
       )}
       <AddLawModal open={addOpen} onClose={() => setAddOpen(false)} />
