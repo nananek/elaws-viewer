@@ -620,18 +620,20 @@ export function FileBrowser() {
                   data-testid="folder-tree-law"
                   className={`group flex items-center gap-2 rounded-md px-2 py-2 ${viewMode === 'grid' ? 'border border-border bg-surface' : 'hover:bg-surface-muted'}`}
                 >
-                  <Link
-                    to="/law/$lawId"
-                    params={{ lawId: law.filename }}
-                    draggable={false}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void opener.openInSet(law.lawTitle, null, true)
+                        .catch((e) => alert(String(e)));
+                    }}
                     className="min-w-0 flex-1 rounded-md py-1 text-left"
                   >
                     <span className="block truncate font-medium text-ink">{law.lawTitle}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
                       {law.lawNum}
-                      <RevisionBadge status={revisionStatus(law, lib.laws)} />
+                      <RevisionBadge status="auto" />
                     </span>
-                  </Link>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {

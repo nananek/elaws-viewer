@@ -313,7 +313,7 @@ test.describe('File browser — 六法セット', () => {
     await expect(tabs.locator('[data-tab-law-id="REMOTE1"]')).toContainText('リモート法');
   });
 
-  test('マイセレクト六法 is the library and shows 現行最新 / 過去法 badges', async ({ page }) => {
+  test('マイセレクト六法 is the library and all rows show 自動最新', async ({ page }) => {
     const base = {
       lawNum: '明治二十九年法律第八十九号',
       lawTitle: '民法',
@@ -355,8 +355,8 @@ test.describe('File browser — 六法セット', () => {
 
     const rows = page.getByTestId('folder-tree-law').filter({ hasText: '民法' });
     await expect(rows).toHaveCount(2);
-    await expect(page.getByText('現行最新')).toBeVisible();
-    await expect(page.getByText('過去法')).toBeVisible();
+    await expect(page.getByText('自動最新')).toHaveCount(2);
+    await expect(page.getByText('過去法')).toHaveCount(0);
   });
 
   test('last opened law is offered as 前回の続き and can be cleared', async ({ page }) => {
