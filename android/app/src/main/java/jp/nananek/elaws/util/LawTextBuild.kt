@@ -301,6 +301,8 @@ private fun resolveContainerOffsets(
  * 第1項は条文番号と同じ行なので番号を付けない。
  */
 private fun paragraphNumberText(node: LawNode): String? {
+    // 前文は e-Gov の HTML にも項番号がない。
+    if (node.anchor.startsWith("前0")) return null
     val num = node.children.firstOrNull { it.kind == "paragraphNum" }
     if (!num?.text.isNullOrBlank()) return num.text
     val ordinal = Regex("""/項(\d+)""").find(node.anchor)
