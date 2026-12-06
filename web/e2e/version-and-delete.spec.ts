@@ -172,22 +172,84 @@ test.describe('AddLawModal — 現行最新 default + 他の版 disclosure', () 
     );
   });
 
-  test('search result shows 「現行最新を追加」 as the primary button', async ({ page }) => {
+  test('search result shows 「自動最新で追加」 as the primary button', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('add-law-button').click();
     await page.getByTestId('add-law-search-input').fill('民法');
     await page.getByTestId('add-law-hit').first().waitFor();
 
-    // Primary action is one-click「現行最新を追加」
+    // Primary action is one-click「自動最新で追加」
     const addCurrent = page.getByTestId('add-law-add-current');
     await expect(addCurrent).toBeVisible();
-    await expect(addCurrent).toHaveText('現行最新を追加');
+    await expect(addCurrent).toHaveText('自動最新で追加');
 
     // The previous「ダウンロード」label must be gone
     await expect(page.getByRole('button', { name: 'ダウンロード' })).toHaveCount(0);
   });
 
-  test('「改正履歴を見る」 expands the revision picker; revision list shows 「この版を追加」', async ({ page }) => {
+  test('自動最新と版指定を選んで追加できる', async ({ page }) => {
+    const currentRev = '129AC0000000089_20260401_x';
+    const pastRev = '129AC0000000089_20240524_y';
+    await page.route('**/api/laws/129AC0000000089/download**', (route) => {
+      const url = new URL(route.request().url());
+      const revision = url.searchParams.get('revisionId') ?? currentRev;
+      return route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          lawId: revision,
+          lawNum: '明治二十九年法律第八十九号',
+          lawTitle: '民法',
+          nodes: 1,
+          uuid: 'u-download',
+        }),
+      });
+    });
+    for (const revision of [currentRev, pastRev]) {
+      await page.route(`**/api/laws/${encodeURIComponent(revision)}/body`, (route) =>
+        route.fulfill({
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            lawId: revision,
+            lawNum: '明治二十九年法律第八十九号',
+            lawTitle: '民法',
+            enforcementDate: revision === currentRev ? '2026-04-01' : '2024-05-24',
+            nodes: [{ anchor: '条1/頭', row: 1, kind: 'articleTitle', text: '第一条' }],
+          }),
+        }),
+      );
+    }
+
+    await page.goto('/');
+    await page.getByTestId('add-law-button').click();
+    await page.getByTestId('add-law-search-input').fill('民法');
+    await page.getByTestId('add-law-hit').first().waitFor();
+
+    const autoRequest = page.waitForRequest(
+      (r) => r.url().includes('/api/laws/129AC0000000089/download') && r.method() === 'POST',
+    );
+    await page.getByTestId('add-law-add-current').click();
+    const autoUrl = new URL((await autoRequest).url());
+    expect(autoUrl.searchParams.get('autoLatest')).toBe('1');
+    expect(autoUrl.searchParams.get('revisionId')).toBeNull();
+
+    await page.goto('/');
+    await page.getByTestId('add-law-button').click();
+    await page.getByTestId('add-law-search-input').fill('民法');
+    await page.getByTestId('add-law-hit').first().waitFor();
+    await page.getByTestId('add-law-other-revisions').click();
+    const pastRow = page.getByTestId('add-law-revision').filter({ hasText: '2024-05-24' });
+    const fixedRequest = page.waitForRequest(
+      (r) => r.url().includes('/api/laws/129AC0000000089/download') && r.method() === 'POST',
+    );
+    await pastRow.getByRole('button', { name: 'この版で固定して追加' }).click();
+    const fixedUrl = new URL((await fixedRequest).url());
+    expect(fixedUrl.searchParams.get('autoLatest')).toBe('0');
+    expect(fixedUrl.searchParams.get('revisionId')).toBe(pastRev);
+  });
+
+  test('「改正履歴を見る」 expands the revision picker; revision list shows 「この版で固定して追加」', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('add-law-button').click();
     await page.getByTestId('add-law-search-input').fill('民法');
@@ -203,7 +265,7 @@ test.describe('AddLawModal — 現行最新 default + 他の版 disclosure', () 
     await expect(revisions).toHaveCount(2);
     await expect(revisions.filter({ hasText: '2026-04-01' })).toContainText('現行最新');
     await expect(revisions.filter({ hasText: '2024-05-24' })).toContainText('過去法');
-    await expect(page.getByRole('button', { name: 'この版を追加' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'この版で固定して追加' }).first()).toBeVisible();
   });
 });
 

@@ -48,6 +48,8 @@ func (s *Server) handleRevisions(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDownloadLaw(w http.ResponseWriter, r *http.Request) {
 	temporary := r.URL.Query().Get("temporary") == "1"
+	autoLatestValues, hasAutoLatest := r.URL.Query()["autoLatest"]
+	autoLatest := hasAutoLatest && len(autoLatestValues) > 0 && autoLatestValues[0] == "1"
 	lawID := r.PathValue("lawId")
 	revisionID := r.URL.Query().Get("revisionId")
 	target := lawID
@@ -97,6 +99,12 @@ func (s *Server) handleDownloadLaw(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "store_error", err.Error())
 			return
+		}
+		if hasAutoLatest {
+			if err := s.store.SetDownloadedLawAutoLatest(resolved, autoLatest); err != nil {
+				writeError(w, http.StatusInternalServerError, "store_error", err.Error())
+				return
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

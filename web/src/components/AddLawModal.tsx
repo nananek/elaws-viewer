@@ -97,8 +97,15 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
   });
 
   const downloadMutation = useMutation({
-    mutationFn: ({ lawId, revisionId }: { lawId: string; revisionId?: string }) =>
-      downloadLaw(lawId, revisionId),
+    mutationFn: ({
+      lawId,
+      revisionId,
+      autoLatest,
+    }: {
+      lawId: string;
+      revisionId?: string;
+      autoLatest: boolean;
+    }) => downloadLaw(lawId, revisionId, false, autoLatest),
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: ['laws'] });
       void navigate({ to: '/law/$lawId', params: { lawId: r.lawId } });
@@ -113,8 +120,8 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
     [revisionHits],
   );
 
-  function downloadHit(h: Hit, revisionId?: string) {
-    downloadMutation.mutate({ lawId: h.law_info.law_id, revisionId });
+  function downloadHit(h: Hit, revisionId: string | undefined, autoLatest: boolean) {
+    downloadMutation.mutate({ lawId: h.law_info.law_id, revisionId, autoLatest });
   }
 
   function openDownloaded(filename: string) {
@@ -201,13 +208,13 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => downloadHit(h)}
+                  onClick={() => downloadHit(h, undefined, true)}
                   disabled={downloadMutation.isPending}
                   className="btn btn-primary btn-sm"
                   data-testid="add-law-add-current"
-                  title="e-Gov の現行最新版をダウンロードして追加"
+                  title="e-Gov の現行版を取得し、自動最新に設定"
                 >
-                  現行最新を追加
+                  自動最新で追加
                 </button>
               </li>
             ))}
@@ -229,6 +236,9 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
                 ← 検索結果に戻る
               </button>
             </div>
+            <p className="px-4 py-2 text-sm text-muted">
+              改正履歴から選ぶと、その版に固定して追加します。
+            </p>
             {revisionsQuery.isFetching && (
               <p className="px-4 py-3 text-sm text-muted">改正版を読み込み中…</p>
             )}
@@ -277,12 +287,12 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
                       onClick={() =>
                         downloaded
                           ? openDownloaded(downloaded.filename)
-                          : downloadHit(r, r.revision_info.law_revision_id)
+                          : downloadHit(r, r.revision_info.law_revision_id, false)
                       }
                       disabled={downloadMutation.isPending}
                       className={downloaded ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}
                     >
-                      {downloaded ? '開く' : 'この版を追加'}
+                      {downloaded ? '開く' : 'この版で固定して追加'}
                     </button>
                   </li>
                 );

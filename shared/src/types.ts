@@ -53,6 +53,7 @@ export const DownloadedLawSchema = z.object({
   lawEdition: z.string(),
   lawNo: z.string().optional(),
   filename: z.string(),
+  autoLatest: z.boolean().optional(),
   filepath: z.string(),
   order: z.number().int(),
   title: z.string(),

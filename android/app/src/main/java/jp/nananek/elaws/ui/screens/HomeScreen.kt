@@ -466,7 +466,11 @@ fun HomeScreen(
                             onRenameFolder = { renameTarget = it },
                             onDeleteFolder = { deleteFolderTarget = it },
                             onOpenLaw = { law ->
-                                roppoViewModel.openItem(law.lawTitle, null, latest = true) { lawId ->
+                                roppoViewModel.openItem(
+                                    law.lawTitle,
+                                    law.filename,
+                                    latest = law.autoLatest,
+                                ) { lawId ->
                                     onOpenLaw(lawId, null)
                                 }
                             },
@@ -944,6 +948,8 @@ private fun LibraryContent(
             items(laws, key = { "law-${it.uuid}" }) { law ->
                 LawCard(
                     law = law,
+                    autoLatest = law.autoLatest,
+                    status = revisionStatus(law, allLaws),
                     onOpen = { onOpenLaw(law) },
                     onMove = { onMoveLaw(law) },
                     onDelete = { onDeleteLaw(law) },
@@ -968,6 +974,8 @@ private fun LibraryContent(
             items(laws, key = { "law-${it.uuid}" }) { law ->
                 LawListRow(
                     law = law,
+                    autoLatest = law.autoLatest,
+                    status = revisionStatus(law, allLaws),
                     onOpen = { onOpenLaw(law) },
                     onMove = { onMoveLaw(law) },
                     onDelete = { onDeleteLaw(law) },
@@ -1090,6 +1098,8 @@ private fun FolderCard(
 @Composable
 private fun LawListRow(
     law: DownloadedLaw,
+    autoLatest: Boolean,
+    status: RevisionStatus?,
     onOpen: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
@@ -1120,7 +1130,11 @@ private fun LawListRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(6.dp))
-                AutoLatestBadge()
+                if (autoLatest) {
+                    AutoLatestBadge()
+                } else if (status != null) {
+                    RevisionBadge(status)
+                }
             }
         }
         Box {
@@ -1147,6 +1161,8 @@ private fun LawListRow(
 @Composable
 private fun LawCard(
     law: DownloadedLaw,
+    autoLatest: Boolean,
+    status: RevisionStatus?,
     onOpen: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
@@ -1188,7 +1204,11 @@ private fun LawCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(6.dp))
-                AutoLatestBadge()
+                if (autoLatest) {
+                    AutoLatestBadge()
+                } else if (status != null) {
+                    RevisionBadge(status)
+                }
             }
         }
     }

@@ -105,7 +105,7 @@ fun AddLawScreen(
                 ResultRow(
                     item = item,
                     downloading = state.downloading,
-                    onDownloadCurrent = { vm.download(item) },
+                    onDownloadCurrent = { vm.download(item, autoLatest = true) },
                     onOtherRevisions = { vm.showRevisions(item) },
                 )
             }
@@ -125,6 +125,12 @@ fun AddLawScreen(
                     "改正履歴",
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+                Text(
+                    "選んだ版に固定して追加します。自動最新は検索結果の「自動最新で追加」を使います。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ElawsMuted,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 0.dp),
                 )
                 Text(
                     revisionsFor.revision_info.law_title,
@@ -180,10 +186,10 @@ fun AddLawScreen(
                                     Spacer(Modifier.width(8.dp))
                                     TextButton(
                                         onClick = {
-                                            vm.download(revisionsFor, revisionId)
+                                            vm.download(revisionsFor, revisionId, autoLatest = false)
                                         },
                                         enabled = !state.downloading,
-                                    ) { Text("この版を追加") }
+                                    ) { Text("この版で固定して追加") }
                                 }
                             }
                         }
@@ -228,7 +234,7 @@ private fun ResultRow(
                 }
                 Spacer(Modifier.weight(1f))
                 PrimaryButton(
-                    text = if (downloading) "取得中…" else "現行最新を追加",
+                    text = if (downloading) "取得中…" else "自動最新で追加",
                     onClick = onDownloadCurrent,
                     enabled = !downloading,
                     modifier = Modifier.width(180.dp),
