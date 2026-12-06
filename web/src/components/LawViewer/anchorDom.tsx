@@ -61,6 +61,8 @@ function paragraphItems(n: LawNode): LawNode[] {
  * 丸数字（②…）を補う。第1項は条文番号と同じ行なので番号を付けない。
  */
 function paragraphNumberText(n: LawNode): string | null {
+  // 前文は e-Gov の HTML にも項番号がない。
+  if (n.anchor.startsWith('前0')) return null;
   const num = (n.children ?? []).find((c) => c.kind === 'paragraphNum');
   if (num?.text.trim()) return num.text;
   const match = n.anchor.match(/\/項(\d+)/);

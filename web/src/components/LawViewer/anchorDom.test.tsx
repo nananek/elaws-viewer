@@ -37,6 +37,33 @@ describe('anchorDom — depth-aware item nesting (Issue #3)', () => {
   });
 });
 
+describe('anchorDom — preamble paragraph numbers', () => {
+  it('前文の段落には丸数字を付けない', () => {
+    const nodes: LawNode[] = [{
+      anchor: '前0',
+      row: 1,
+      kind: 'preamble',
+      text: '',
+      children: [1, 2, 3].map((n) => ({
+        anchor: `前0/項${n}`,
+        row: n + 1,
+        kind: 'paragraph',
+        text: '',
+        children: [{
+          anchor: `前0/項${n}/文1`,
+          row: n + 1,
+          kind: 'sentence',
+          text: `第${n}段落`,
+        }],
+      })),
+    }];
+    const html = render(nodes);
+    expect(html).toContain('第2段落');
+    expect(html).not.toContain('law-paragraph-num');
+    expect(html).not.toContain('②');
+  });
+});
+
 describe('anchorDom — definition-list paragraphs render horizontally (PR-D reversal of Phase 10 PR B vertical-rl)', () => {
   it('会社法 第二条 項1 paragraph carries NO data-vertical attribute', () => {
     const body = loadKaisha();
