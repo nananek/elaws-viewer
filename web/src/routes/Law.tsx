@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchLawBody, downloadLaw } from '../api/laws.js';
 import { LawViewer } from '../components/LawViewer/LawViewer.js';
@@ -8,6 +8,7 @@ import { saveRecentLaw } from '../state/recent.js';
 
 export function LawPage() {
   const { lawId } = useParams({ from: '/law/$lawId' });
+  const { auto } = useSearch({ from: '/law/$lawId' });
   const [downloading, setDownloading] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
 
@@ -65,5 +66,5 @@ export function LawPage() {
   }
   if (!query.data) return null;
 
-  return <LawViewer key={query.data.lawId} body={query.data} />;
+  return <LawViewer key={query.data.lawId} body={query.data} auto={auto === true} />;
 }

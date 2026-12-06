@@ -57,7 +57,7 @@ export function BookmarksPage() {
                       <Link
                         to="/law/$lawId"
                         params={{ lawId: law.lawId }}
-                        search={{ at: b.anchor }}
+                        search={{ at: b.anchor, auto: undefined }}
                         className="min-w-0 flex-1 rounded-md px-3 py-3 hover:bg-surface-muted"
                       >
                         <span className="mr-2 text-sm text-muted">{b.anchor}</span>

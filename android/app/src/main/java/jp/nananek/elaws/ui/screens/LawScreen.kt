@@ -117,6 +117,7 @@ fun LawScreen(
     repository: ElawsRepository,
     lawId: String,
     initialAnchor: String?,
+    auto: Boolean = false,
     tabsViewModel: TabsViewModel,
     roppoViewModel: RoppoViewModel,
     onOpenLaw: (String) -> Unit,
@@ -315,6 +316,7 @@ fun LawScreen(
                         lawNum = body.lawNum,
                         enforcementDate = body.enforcementDate,
                         revisionStatus = state.revisionStatus,
+                        auto = auto,
                     )
                     Box(
                         Modifier
@@ -727,6 +729,7 @@ private fun LawHeader(
     lawNum: String,
     enforcementDate: String?,
     revisionStatus: RevisionStatus?,
+    auto: Boolean,
 ) {
     Row(
         modifier = Modifier
@@ -748,7 +751,7 @@ private fun LawHeader(
                 border = BorderStroke(1.dp, colors.second),
             ) {
                 Text(
-                    it.label,
+                    if (auto) "${it.label}(自動)" else it.label,
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.second,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

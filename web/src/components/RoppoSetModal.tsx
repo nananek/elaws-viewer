@@ -203,7 +203,11 @@ export function RoppoSetModal({ open, onClose, onSearchAll }: Props) {
                   <button
                     type="button"
                     onClick={() => {
-                      void navigate({ to: '/law/$lawId', params: { lawId: tab.lawId } });
+                      void navigate({
+                        to: '/law/$lawId',
+                        params: { lawId: tab.lawId },
+                        search: { auto: undefined },
+                      });
                       onClose();
                     }}
                     className="min-w-0 flex-1 truncate text-left text-sm text-ink"

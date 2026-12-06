@@ -230,10 +230,18 @@ export function useLawOpener() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  async function downloadAndOpen(lawId: string, revisionId?: string): Promise<void> {
+  async function downloadAndOpen(
+    lawId: string,
+    revisionId?: string,
+    auto = false,
+  ): Promise<void> {
     const result = await downloadLaw(lawId, revisionId);
     await queryClient.invalidateQueries({ queryKey: ['laws'] });
-    void navigate({ to: '/law/$lawId', params: { lawId: result.lawId } });
+    void navigate({
+      to: '/law/$lawId',
+      params: { lawId: result.lawId },
+      search: { auto: auto || undefined },
+    });
   }
 
   /**
@@ -261,10 +269,14 @@ export function useLawOpener() {
         const revisionId = current.revision_info.law_revision_id;
         const downloaded = laws?.find((law) => law.filename.includes(revisionId));
         if (downloaded) {
-          void navigate({ to: '/law/$lawId', params: { lawId: downloaded.filename } });
+          void navigate({
+            to: '/law/$lawId',
+            params: { lawId: downloaded.filename },
+            search: { auto: true },
+          });
           return;
         }
-        await downloadAndOpen(current.law_info.law_id, revisionId);
+        await downloadAndOpen(current.law_info.law_id, revisionId, true);
         return;
       }
     }
@@ -272,7 +284,11 @@ export function useLawOpener() {
     if (lawId) {
       const exact = laws?.find((law) => law.filename === lawId);
       if (exact) {
-        void navigate({ to: '/law/$lawId', params: { lawId: exact.filename } });
+        void navigate({
+          to: '/law/$lawId',
+          params: { lawId: exact.filename },
+          search: { auto: undefined },
+        });
         return;
       }
     }
@@ -280,18 +296,26 @@ export function useLawOpener() {
     if (!latest) {
       const downloaded = findDownloadedLaw(laws, title);
       if (downloaded) {
-        void navigate({ to: '/law/$lawId', params: { lawId: downloaded.filename } });
+        void navigate({
+          to: '/law/$lawId',
+          params: { lawId: downloaded.filename },
+          search: { auto: undefined },
+        });
         return;
       }
     }
-    await downloadAndOpen(await resolveLawId(title, lawId));
+    await downloadAndOpen(await resolveLawId(title, lawId), undefined, latest);
   }
 
   async function openTemporary(title: string, lawId?: string | null): Promise<void> {
     const resolved = await resolveLawId(title, lawId);
     const result = await openLawTemporarily(resolved);
     useTabs.getState().open({ lawId: result.lawId, title: result.lawTitle });
-    void navigate({ to: '/law/$lawId', params: { lawId: result.lawId } });
+    void navigate({
+      to: '/law/$lawId',
+      params: { lawId: result.lawId },
+      search: { auto: undefined },
+    });
   }
 
   return { openInSet, openTemporary };

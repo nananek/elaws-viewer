@@ -164,7 +164,11 @@ export function GlobalLawSearchModal({ open, onClose, initialQuery, initialScope
     }
     if (hit.kind === 'tab' || hit.kind === 'downloaded') {
       if (!hit.lawId) return;
-      void navigate({ to: '/law/$lawId', params: { lawId: hit.lawId } });
+      void navigate({
+        to: '/law/$lawId',
+        params: { lawId: hit.lawId },
+        search: { auto: undefined },
+      });
       onClose();
       return;
     }
@@ -177,7 +181,11 @@ export function GlobalLawSearchModal({ open, onClose, initialQuery, initialScope
     if (!hit.lawId) return;
     void (async () => {
       const r = await downloadLaw(hit.lawId!);
-      void navigate({ to: '/law/$lawId', params: { lawId: r.lawId } });
+      void navigate({
+        to: '/law/$lawId',
+        params: { lawId: r.lawId },
+        search: { auto: undefined },
+      });
       onClose();
     })();
   }

@@ -85,7 +85,7 @@ fun RoppoTabSheet(
     roppoViewModel: RoppoViewModel,
     tabsViewModel: TabsViewModel,
     currentLawId: String?,
-    onOpenLaw: (String) -> Unit,
+    onOpenLaw: (String, Boolean) -> Unit,
     onSearchAll: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -269,7 +269,7 @@ fun RoppoTabSheet(
                         is TabRow.Temporary -> TemporaryTabRow(
                             tab = row.tab,
                             active = row.tab.lawId == currentLawId,
-                            onOpen = { onOpenLaw(row.tab.lawId) },
+                            onOpen = { onOpenLaw(row.tab.lawId, false) },
                             onClose = { tabsViewModel.close(row.tab.lawId) },
                         )
                         is TabRow.Header -> {
@@ -344,8 +344,8 @@ fun RoppoTabSheet(
                                             row.item.lawTitle,
                                             row.item.lawId,
                                             latest = set.readOnly || row.item.autoLatest,
-                                        ) { lawId ->
-                                            onOpenLaw(lawId)
+                                        ) { lawId, auto ->
+                                            onOpenLaw(lawId, auto)
                                         }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 9.dp),

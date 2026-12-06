@@ -181,7 +181,8 @@ test.describe('セット項目の版選択と自動最新', () => {
       }
     });
     await modal.getByRole('button', { name: 'この設定にする' }).click();
-    await expect(page).toHaveURL(new RegExp(`/law/${current}$`));
+    await expect(page).toHaveURL(new RegExp(`/law/${current}`));
+    await expect(page.getByTestId('revision-status-badge')).toHaveText('現行最新(自動)');
     expect(savedBody?.groups[0]?.items[0]?.autoLatest).toBe(true);
     expect(savedBody?.groups[0]?.items[0]?.lawId ?? null).toBeNull();
 
@@ -194,6 +195,8 @@ test.describe('セット項目の版選択と自動最新', () => {
     await modal2.getByTestId('law-revision-row').filter({ hasText: '2026-04-01' })
       .getByRole('button', { name: '開く' }).click();
     await expect(page).toHaveURL(new RegExp(`/law/${past}$`));
+    await expect(page.getByTestId('revision-status-badge')).toHaveText('過去法');
+    await expect(page.getByTestId('revision-status-badge')).not.toContainText('自動');
 
     const mainAfterPin = await openCustomSet(page);
     await expect(mainAfterPin.locator('[data-revision-status="past"]')).toHaveText('過去法');

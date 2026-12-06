@@ -52,7 +52,7 @@ export function SearchPage() {
                   <Link
                     to="/law/$lawId"
                     params={{ lawId: h.lawId }}
-                    search={{ at: h.anchor }}
+                    search={{ at: h.anchor, auto: undefined }}
                     className="card block px-5 py-4 hover:border-accent hover:bg-accent-soft/30"
                   >
                     <div className="mb-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">

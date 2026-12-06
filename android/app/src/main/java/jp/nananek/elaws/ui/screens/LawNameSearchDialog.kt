@@ -93,7 +93,7 @@ fun LawNameSearchDialog(
     initialQuery: String = "",
     initialScopeAll: Boolean = false,
     onDismiss: () -> Unit,
-    onOpenLaw: (String) -> Unit,
+    onOpenLaw: (String, Boolean) -> Unit,
 ) {
     val state by roppoViewModel.state.collectAsStateWithLifecycle()
     val tabsState by tabsViewModel.state.collectAsStateWithLifecycle()
@@ -307,23 +307,23 @@ fun LawNameSearchDialog(
                                             hit.title,
                                             hit.lawId,
                                             latest = state.selectedSet?.readOnly == true || hit.autoLatest,
-                                        ) {
-                                            onOpenLaw(it)
+                                        ) { lawId, auto ->
+                                            onOpenLaw(lawId, auto)
                                             onDismiss()
                                         }
                                         is LawNameHit.TabHit -> {
-                                            onOpenLaw(hit.lawId)
+                                            onOpenLaw(hit.lawId, false)
                                             onDismiss()
                                         }
                                         is LawNameHit.DownloadedHit -> {
-                                            onOpenLaw(hit.law.filename)
+                                            onOpenLaw(hit.law.filename, false)
                                             onDismiss()
                                         }
                                         is LawNameHit.RemoteHit -> roppoViewModel.openItem(
                                             hit.item.revision_info.law_title,
                                             hit.item.law_info.law_id,
-                                        ) {
-                                            onOpenLaw(it)
+                                        ) { lawId, auto ->
+                                            onOpenLaw(lawId, auto)
                                             onDismiss()
                                         }
                                     }
@@ -334,7 +334,7 @@ fun LawNameSearchDialog(
                                             hit.item.revision_info.law_title,
                                             hit.item.law_info.law_id,
                                         ) { lawId, _ ->
-                                            onOpenLaw(lawId)
+                                            onOpenLaw(lawId, false)
                                             onDismiss()
                                         }
                                     }

@@ -177,7 +177,7 @@ fun HomeScreen(
     onClearRecent: () -> Unit,
     onNavigate: (String) -> Unit,
     onAddLaw: () -> Unit,
-    onOpenLaw: (lawId: String, anchor: String?) -> Unit,
+    onOpenLaw: (lawId: String, anchor: String?, auto: Boolean) -> Unit,
     onOpenTabs: () -> Unit,
     onOpenSearch: () -> Unit,
 ) {
@@ -340,8 +340,8 @@ fun HomeScreen(
 
     fun applyAutoLatest(target: SetRevisionTarget) {
         setRevisionItem(target, null, true)
-        roppoViewModel.openItem(target.item.lawTitle, null, latest = true) { lawId ->
-            onOpenLaw(lawId, null)
+        roppoViewModel.openItem(target.item.lawTitle, null, latest = true) { lawId, auto ->
+            onOpenLaw(lawId, null, auto)
         }
         revisionTarget = null
     }
@@ -470,8 +470,8 @@ fun HomeScreen(
                                     law.lawTitle,
                                     law.filename,
                                     latest = law.autoLatest,
-                                ) { lawId ->
-                                    onOpenLaw(lawId, null)
+                                ) { lawId, auto ->
+                                    onOpenLaw(lawId, null, auto)
                                 }
                             },
                             onMoveLaw = { moveLawTarget = it },
@@ -498,8 +498,8 @@ fun HomeScreen(
                                         item.lawTitle,
                                         item.lawId,
                                         latest = set.readOnly || item.autoLatest,
-                                    ) { lawId ->
-                                        onOpenLaw(lawId, null)
+                                    ) { lawId, auto ->
+                                        onOpenLaw(lawId, null, auto)
                                     }
                                 },
                                 onShowRevisions = ::showRevisions,
@@ -605,7 +605,7 @@ fun HomeScreen(
             onSelectRevision = { revisionId -> applyRevision(target, revisionId) },
             onOpenLaw = { lawId ->
                 revisionTarget = null
-                onOpenLaw(lawId, null)
+                onOpenLaw(lawId, null, false)
             },
             onDismiss = { revisionTarget = null },
         )

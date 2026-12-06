@@ -158,8 +158,11 @@ const lawRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/law/$lawId',
   component: LawPage,
-  validateSearch: (search): { at?: string } => ({
+  validateSearch: (search): { at?: string; auto?: boolean } => ({
     at: typeof search.at === 'string' ? search.at : undefined,
+    auto: search.auto === true || search.auto === '1' || search.auto === 'true'
+      ? true
+      : undefined,
   }),
 });
 

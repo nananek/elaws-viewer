@@ -89,7 +89,11 @@ export function LawRevisionsModal({
   });
 
   function openRevision(filename: string) {
-    void navigate({ to: '/law/$lawId', params: { lawId: filename } });
+    void navigate({
+      to: '/law/$lawId',
+      params: { lawId: filename },
+      search: { auto: undefined },
+    });
     onClose();
   }
 
@@ -103,7 +107,11 @@ export function LawRevisionsModal({
       }
       const result = await downloadMutation.mutateAsync(revisionId);
       await queryClient.invalidateQueries({ queryKey: ['laws'] });
-      void navigate({ to: '/law/$lawId', params: { lawId: result.lawId } });
+      void navigate({
+        to: '/law/$lawId',
+        params: { lawId: result.lawId },
+        search: { auto: undefined },
+      });
       onClose();
     } catch (e) {
       setError(String(e));
