@@ -24,6 +24,7 @@ data class AddLawUiState(
     val revisionsFor: EgovLawItem? = null,
     val revisions: List<EgovLawItem> = emptyList(),
     val downloadedLawId: String? = null,
+    val downloadedAutoLatest: Boolean = false,
     val error: String? = null,
 )
 
@@ -86,6 +87,7 @@ class AddLawViewModel(
                     it.copy(
                         downloading = false,
                         downloadedLawId = response.lawId,
+                        downloadedAutoLatest = autoLatest == true,
                         revisionsFor = null,
                         revisions = emptyList(),
                     )
@@ -97,7 +99,7 @@ class AddLawViewModel(
     }
 
     fun clearDownloaded() {
-        _state.update { it.copy(downloadedLawId = null) }
+        _state.update { it.copy(downloadedLawId = null, downloadedAutoLatest = false) }
     }
 
     companion object {

@@ -136,10 +136,14 @@ private fun MainNavigation(
         }
     }
 
-    fun openLaw(lawId: String, anchor: String?) {
+    fun openLaw(lawId: String, anchor: String?, auto: Boolean = false) {
         currentLawId = lawId
         val encodedId = Uri.encode(lawId)
-        val suffix = if (anchor.isNullOrBlank()) "" else "?anchor=${Uri.encode(anchor)}"
+        val params = buildList {
+            if (!anchor.isNullOrBlank()) add("anchor=${Uri.encode(anchor)}")
+            if (auto) add("auto=1")
+        }
+        val suffix = if (params.isEmpty()) "" else "?" + params.joinToString("&")
         navController.navigate("law/$encodedId$suffix")
     }
 
@@ -169,7 +173,7 @@ private fun MainNavigation(
             SearchScreen(
                 repository = repository,
                 onNavigate = ::navigateTopLevel,
-                onOpenLaw = ::openLaw,
+                onOpenLaw = { id, anchor -> openLaw(id, anchor) },
                 onOpenSearch = { openLawSearch() },
                 onOpenTabs = { showTabs = true },
             )
@@ -178,7 +182,7 @@ private fun MainNavigation(
             BookmarksScreen(
                 repository = repository,
                 onNavigate = ::navigateTopLevel,
-                onOpenLaw = ::openLaw,
+                onOpenLaw = { id, anchor -> openLaw(id, anchor) },
                 onOpenSearch = { openLawSearch() },
                 onOpenTabs = { showTabs = true },
             )
@@ -205,17 +209,22 @@ private fun MainNavigation(
             AddLawScreen(
                 repository = repository,
                 onBack = { navController.popBackStack() },
-                onDownloaded = { lawId ->
+                onDownloaded = { lawId, auto ->
                     navController.popBackStack()
-                    openLaw(lawId, null)
+                    openLaw(lawId, null, auto)
                 },
             )
         }
         composable(
-            route = "law/{lawId}?anchor={anchor}",
+            route = "law/{lawId}?anchor={anchor}&auto={auto}",
             arguments = listOf(
                 navArgument("lawId") { type = NavType.StringType },
                 navArgument("anchor") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("auto") {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
@@ -224,10 +233,12 @@ private fun MainNavigation(
         ) { entry ->
             val lawId = entry.arguments?.getString("lawId") ?: return@composable
             val anchor = entry.arguments?.getString("anchor")
+            val auto = entry.arguments?.getString("auto") == "1"
             LawScreen(
                 repository = repository,
                 lawId = lawId,
                 initialAnchor = anchor,
+                auto = auto,
                 tabsViewModel = tabsViewModel,
                 roppoViewModel = roppoViewModel,
                 onOpenLaw = { target -> openLaw(target, null) },
@@ -249,9 +260,9 @@ private fun MainNavigation(
             roppoViewModel = roppoViewModel,
             tabsViewModel = tabsViewModel,
             currentLawId = currentLawId.ifBlank { null },
-            onOpenLaw = { target ->
+            onOpenLaw = { target, auto ->
                 showTabs = false
-                openLaw(target, null)
+                openLaw(target, null, auto)
             },
             onSearchAll = { q ->
                 showTabs = false
@@ -268,9 +279,9 @@ private fun MainNavigation(
             initialQuery = searchSeed,
             initialScopeAll = searchAllScope,
             onDismiss = { showLawSearch = false },
-            onOpenLaw = { target ->
+            onOpenLaw = { target, auto ->
                 showLawSearch = false
-                openLaw(target, null)
+                openLaw(target, null, auto)
             },
         )
     }

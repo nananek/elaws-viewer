@@ -457,6 +457,7 @@ export function FileBrowser() {
                 <Link
                   to="/law/$lawId"
                   params={{ lawId: recent.lawId }}
+                  search={{ auto: undefined }}
                   className="block truncate font-semibold text-ink hover:underline"
                 >
                   {recent.title}

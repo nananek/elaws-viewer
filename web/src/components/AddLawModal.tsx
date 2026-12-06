@@ -106,9 +106,13 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
       revisionId?: string;
       autoLatest: boolean;
     }) => downloadLaw(lawId, revisionId, false, autoLatest),
-    onSuccess: (r) => {
+    onSuccess: (r, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['laws'] });
-      void navigate({ to: '/law/$lawId', params: { lawId: r.lawId } });
+      void navigate({
+        to: '/law/$lawId',
+        params: { lawId: r.lawId },
+        search: { auto: variables.autoLatest ? true : undefined },
+      });
       onClose();
     },
   });
@@ -125,7 +129,12 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
   }
 
   function openDownloaded(filename: string) {
-    void navigate({ to: '/law/$lawId', params: { lawId: filename } });
+    const downloaded = lawsQuery.data?.laws.find((law) => law.filename === filename);
+    void navigate({
+      to: '/law/$lawId',
+      params: { lawId: filename },
+      search: { auto: downloaded?.autoLatest ? true : undefined },
+    });
     onClose();
   }
 

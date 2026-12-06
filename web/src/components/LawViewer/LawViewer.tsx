@@ -25,6 +25,8 @@ import { Icon } from '../Icon.js';
 
 interface Props {
   body: LawBody;
+  /** Opened from an auto-latest set item. */
+  auto?: boolean;
 }
 
 /** Collect anchors of the leaf-most 条/項/号 nodes in document order. */
@@ -69,7 +71,7 @@ function flattenLeafUnits(nodes: LawNode[]): string[] {
   return out;
 }
 
-export function LawViewer({ body }: Props) {
+export function LawViewer({ body, auto = false }: Props) {
   const contentRef = useRef<HTMLDivElement>(null);
   const articleRef = useRef<HTMLElement>(null);
   const [jumpOpen, setJumpOpen] = useState(false);
@@ -360,7 +362,9 @@ export function LawViewer({ body }: Props) {
                         : 'badge-warning'
                   }`}
                 >
-                  {REVISION_STATUS_LABEL[revisionStatus]}
+                  {auto
+                    ? `${REVISION_STATUS_LABEL[revisionStatus]}(自動)`
+                    : REVISION_STATUS_LABEL[revisionStatus]}
                 </span>
               )}
               <span className="text-sm text-muted">{body.lawNum}</span>

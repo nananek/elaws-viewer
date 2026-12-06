@@ -52,7 +52,7 @@ import jp.nananek.elaws.util.revisionStatusFromEgov
 fun AddLawScreen(
     repository: ElawsRepository,
     onBack: () -> Unit,
-    onDownloaded: (lawId: String) -> Unit,
+    onDownloaded: (lawId: String, auto: Boolean) -> Unit,
 ) {
     val vm: AddLawViewModel = viewModel(factory = AddLawViewModel.factory(repository))
     val state by vm.state.collectAsStateWithLifecycle()
@@ -60,8 +60,9 @@ fun AddLawScreen(
     LaunchedEffect(state.downloadedLawId) {
         val id = state.downloadedLawId
         if (id != null) {
+            val auto = state.downloadedAutoLatest
             vm.clearDownloaded()
-            onDownloaded(id)
+            onDownloaded(id, auto)
         }
     }
 

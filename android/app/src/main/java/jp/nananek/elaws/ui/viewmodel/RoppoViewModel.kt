@@ -206,7 +206,7 @@ class RoppoViewModel(
         title: String,
         lawId: String?,
         latest: Boolean = false,
-        onOpen: (String) -> Unit,
+        onOpen: (lawId: String, auto: Boolean) -> Unit,
     ) {
         if (_state.value.busyTitle != null) return
         viewModelScope.launch {
@@ -215,7 +215,7 @@ class RoppoViewModel(
                 if (lawId != null && !latest) {
                     val exact = _state.value.laws.firstOrNull { it.filename == lawId }
                     if (exact != null) {
-                        onOpen(exact.filename)
+                        onOpen(exact.filename, false)
                         return@launch
                     }
                 }
@@ -225,27 +225,27 @@ class RoppoViewModel(
                         current != null && it.filename.contains(current.second)
                     }
                     if (current != null && downloaded != null) {
-                        onOpen(downloaded.filename)
+                        onOpen(downloaded.filename, true)
                         return@launch
                     }
                     if (current != null) {
                         val response = repository.downloadLaw(current.first, current.second)
                         reloadData()
-                        onOpen(response.lawId)
+                        onOpen(response.lawId, true)
                         return@launch
                     }
                 }
                 if (!latest) {
                     val downloaded = findDownloadedLaw(_state.value.laws, title)
                     if (downloaded != null) {
-                        onOpen(downloaded.filename)
+                        onOpen(downloaded.filename, false)
                         return@launch
                     }
                 }
                 val resolved = resolveLawId(title, lawId)
                 val response = repository.downloadLaw(resolved)
                 reloadData()
-                onOpen(response.lawId)
+                onOpen(response.lawId, latest)
             } catch (e: Exception) {
                 _state.update { it.copy(message = e.message ?: "法令を開けませんでした") }
             } finally {
