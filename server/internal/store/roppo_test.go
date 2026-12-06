@@ -35,6 +35,9 @@ func TestRoppoSetsCRUD(t *testing.T) {
 	if got := sets[0].Groups[0].Items[0].LawTitle; got != "日本国憲法" {
 		t.Fatalf("item = %q", got)
 	}
+	if !sets[0].Groups[0].Items[0].AutoLatest {
+		t.Fatal("builtin items should follow the latest revision")
+	}
 
 	if _, err := st.ReplaceRoppoSet(sets[0].UUID, "x", nil); !errors.Is(err, ErrRoppoReadOnly) {
 		t.Fatalf("replace builtin err = %v", err)
@@ -49,8 +52,8 @@ func TestRoppoSetsCRUD(t *testing.T) {
 	}
 	custom, err = st.ReplaceRoppoSet(custom.UUID, "マイセレクト六法", []*model.RoppoGroup{
 		{Title: "基本", Items: []*model.RoppoItem{
-			{LawTitle: "民法"},
-			{LawTitle: "会社法"},
+			{LawTitle: "民法", AutoLatest: true},
+			{LawTitle: "会社法", LawID: ptrString("335AC0000000105_20250601_x")},
 		}},
 	})
 	if err != nil {
@@ -58,6 +61,12 @@ func TestRoppoSetsCRUD(t *testing.T) {
 	}
 	if custom.ReadOnly || len(custom.Groups) != 1 || len(custom.Groups[0].Items) != 2 {
 		t.Fatalf("unexpected custom set: %+v", custom)
+	}
+	if !custom.Groups[0].Items[0].AutoLatest {
+		t.Fatal("custom autoLatest item was not persisted")
+	}
+	if custom.Groups[0].Items[1].AutoLatest {
+		t.Fatal("pinned item should not be autoLatest")
 	}
 
 	// Re-ensuring replaces the built-in contents.
@@ -82,3 +91,5 @@ func TestRoppoSetsCRUD(t *testing.T) {
 		t.Fatalf("custom set not deleted: %+v", sets)
 	}
 }
+
+func ptrString(v string) *string { return &v }

@@ -1,6 +1,8 @@
 package jp.nananek.elaws.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -82,13 +84,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import jp.nananek.elaws.data.DownloadedLaw
+import jp.nananek.elaws.data.ElawsRepository
 import jp.nananek.elaws.data.Folder
 import jp.nananek.elaws.data.RecentLawStore
 import jp.nananek.elaws.data.RoppoGroup
+import jp.nananek.elaws.data.RoppoGroupInput
+import jp.nananek.elaws.data.RoppoItem
+import jp.nananek.elaws.data.RoppoItemInput
 import jp.nananek.elaws.data.RoppoSet
 import jp.nananek.elaws.ui.components.ElawsCard
 import jp.nananek.elaws.ui.components.ElawsTextField
 import jp.nananek.elaws.ui.components.EmptyState
+import jp.nananek.elaws.ui.components.AutoLatestBadge
 import jp.nananek.elaws.ui.components.PrimaryButton
 import jp.nananek.elaws.ui.components.RevisionBadge
 import jp.nananek.elaws.ui.components.SecondaryButton
@@ -133,6 +140,13 @@ private sealed interface Browse {
     }
 }
 
+private data class SetRevisionTarget(
+    val set: RoppoSet,
+    val item: RoppoItem,
+    val baseLawId: String,
+    val lawNum: String,
+)
+
 private val BrowseSaver = listSaver<Browse, String>(
     save = { listOf(it.kind, it.setId.orEmpty(), it.groupId.orEmpty(), it.folderUuid.orEmpty()) },
     restore = { values ->
@@ -156,6 +170,7 @@ private fun revisionStatus(law: DownloadedLaw?, laws: List<DownloadedLaw>): Revi
 
 @Composable
 fun HomeScreen(
+    repository: ElawsRepository,
     roppoViewModel: RoppoViewModel,
     recentLaw: RecentLawStore.RecentLaw?,
     onOpenRecent: () -> Unit,
@@ -185,6 +200,7 @@ fun HomeScreen(
     var deleteLawTarget by remember { mutableStateOf<DownloadedLaw?>(null) }
     var showCreateSet by rememberSaveable { mutableStateOf(false) }
     var editingSet by remember { mutableStateOf<RoppoSet?>(null) }
+    var revisionTarget by remember { mutableStateOf<SetRevisionTarget?>(null) }
 
     val tree = remember(state.folders, state.laws) {
         buildHomeTree(state.folders, state.laws)
@@ -278,6 +294,60 @@ fun HomeScreen(
         }
         query = ""
         scope.launch { drawerState.close() }
+    }
+
+    fun showRevisions(item: RoppoItem) {
+        val set = currentSet ?: return
+        val known = item.lawId
+            ?: findLatestDownloadedLaw(state.laws, item.lawTitle)?.filename
+        val lawNum = state.laws.firstOrNull { it.filename == known }?.lawNum.orEmpty()
+        val base = known?.substringBefore('_')
+        if (!base.isNullOrBlank()) {
+            revisionTarget = SetRevisionTarget(set, item, base, lawNum)
+            return
+        }
+        roppoViewModel.resolveRevisionLawId(item.lawTitle, item.lawId) { baseId ->
+            if (baseId != null) {
+                revisionTarget = SetRevisionTarget(set, item, baseId, "")
+            }
+        }
+    }
+
+    fun setRevisionItem(target: SetRevisionTarget, lawId: String?, autoLatest: Boolean) {
+        if (target.set.readOnly || target.set.uuid == RoppoViewModel.MY_SELECT_ID) return
+        val groups = target.set.groups.map { group ->
+            RoppoGroupInput(
+                title = group.title,
+                items = group.items.map { item ->
+                    if (item.uuid == target.item.uuid) {
+                        RoppoItemInput(
+                            lawTitle = item.lawTitle,
+                            lawId = lawId,
+                            autoLatest = autoLatest,
+                        )
+                    } else {
+                        RoppoItemInput(
+                            lawTitle = item.lawTitle,
+                            lawId = if (item.autoLatest) null else item.lawId,
+                            autoLatest = item.autoLatest,
+                        )
+                    }
+                },
+            )
+        }
+        roppoViewModel.saveSet(target.set.uuid, target.set.name, groups)
+    }
+
+    fun applyAutoLatest(target: SetRevisionTarget) {
+        setRevisionItem(target, null, true)
+        roppoViewModel.openItem(target.item.lawTitle, null, latest = true) { lawId ->
+            onOpenLaw(lawId, null)
+        }
+        revisionTarget = null
+    }
+
+    fun applyRevision(target: SetRevisionTarget, revisionId: String) {
+        setRevisionItem(target, revisionId, false)
     }
 
     val title = when (val current = browse) {
@@ -406,18 +476,27 @@ fun HomeScreen(
                             query = query,
                             onOpenGroup = { group -> currentSet?.let { openGroup(it, group) } },
                         )
-                        is Browse.SetGroup -> SetGroupContent(
-                            items = currentGroup?.items.orEmpty(),
-                            laws = state.laws,
-                            query = query,
-                            official = currentSet?.readOnly == true,
-                            busyTitle = state.busyTitle,
-                            onOpenItem = { item ->
-                                roppoViewModel.openItem(item.lawTitle, item.lawId, latest = currentSet?.readOnly == true) { lawId ->
-                                    onOpenLaw(lawId, null)
-                                }
-                            },
-                        )
+                        is Browse.SetGroup -> {
+                            val set = currentSet ?: return@Box
+                            SetGroupContent(
+                                set = set,
+                                items = currentGroup?.items.orEmpty(),
+                                laws = state.laws,
+                                query = query,
+                                official = set.readOnly,
+                                busyTitle = state.busyTitle,
+                                onOpenItem = { item ->
+                                    roppoViewModel.openItem(
+                                        item.lawTitle,
+                                        item.lawId,
+                                        latest = set.readOnly || item.autoLatest,
+                                    ) { lawId ->
+                                        onOpenLaw(lawId, null)
+                                    }
+                                },
+                                onShowRevisions = ::showRevisions,
+                            )
+                        }
                     }
                 }
             }
@@ -498,6 +577,29 @@ fun HomeScreen(
             dismissButton = {
                 TextButton(onClick = { deleteLawTarget = null }) { Text("取消") }
             },
+        )
+    }
+
+    revisionTarget?.let { target ->
+        val editable = !target.set.readOnly && target.set.uuid != RoppoViewModel.MY_SELECT_ID
+        val autoLatest = target.set.readOnly || target.item.autoLatest
+        LawRevisionsDialog(
+            repository = repository,
+            roppoViewModel = roppoViewModel,
+            lawId = target.baseLawId,
+            lawTitle = target.item.lawTitle,
+            lawNum = target.lawNum,
+            currentRevisionId = null,
+            pinnedRevisionId = if (autoLatest) null else target.item.lawId,
+            autoLatest = autoLatest,
+            canSetAutoLatest = editable,
+            onAutoLatest = { applyAutoLatest(target) },
+            onSelectRevision = { revisionId -> applyRevision(target, revisionId) },
+            onOpenLaw = { lawId ->
+                revisionTarget = null
+                onOpenLaw(lawId, null)
+            },
+            onDismiss = { revisionTarget = null },
         )
     }
 
@@ -1151,14 +1253,17 @@ private fun SetGroupsContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SetGroupContent(
-    items: List<jp.nananek.elaws.data.RoppoItem>,
+    set: RoppoSet,
+    items: List<RoppoItem>,
     laws: List<DownloadedLaw>,
     query: String,
     official: Boolean,
     busyTitle: String?,
-    onOpenItem: (jp.nananek.elaws.data.RoppoItem) -> Unit,
+    onOpenItem: (RoppoItem) -> Unit,
+    onShowRevisions: (RoppoItem) -> Unit,
 ) {
     val needle = query.trim()
     val visible = items.filter {
@@ -1179,20 +1284,22 @@ private fun SetGroupContent(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items(visible, key = { it.uuid }) { item ->
-            val downloaded = item.lawId
-                ?.let { id -> laws.firstOrNull { it.filename == id } }
-                ?: findLatestDownloadedLaw(laws, item.lawTitle)
-            // Official sets open e-Gov's current revision, so an older download
-            // must not be labelled 過去法 here.
-            val status = if (official && downloaded != null) {
-                RevisionStatus.Current
+            val autoLatest = official || item.autoLatest
+            val downloaded = if (autoLatest) {
+                findLatestDownloadedLaw(laws, item.lawTitle)
             } else {
-                revisionStatus(downloaded, laws)
+                item.lawId?.let { id -> laws.firstOrNull { it.filename == id } }
+                    ?: findLatestDownloadedLaw(laws, item.lawTitle)
             }
+            val status = if (autoLatest) null else revisionStatus(downloaded, laws)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = busyTitle == null) { onOpenItem(item) }
+                    .combinedClickable(
+                        enabled = busyTitle == null,
+                        onClick = { onOpenItem(item) },
+                        onLongClick = { onShowRevisions(item) },
+                    )
                     .padding(horizontal = 8.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1211,7 +1318,10 @@ private fun SetGroupContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = if (downloaded != null) ElawsMuted else ElawsDanger,
                         )
-                        if (status != null) {
+                        if (autoLatest) {
+                            Spacer(Modifier.width(6.dp))
+                            AutoLatestBadge()
+                        } else if (status != null) {
                             Spacer(Modifier.width(6.dp))
                             RevisionBadge(status)
                         }

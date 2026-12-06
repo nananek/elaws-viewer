@@ -18,7 +18,7 @@ interface Props {
 interface EditGroup {
   uuid: string;
   title: string;
-  items: Array<{ uuid: string; lawTitle: string; lawId?: string }>;
+  items: Array<{ uuid: string; lawTitle: string; lawId?: string; autoLatest?: boolean }>;
 }
 
 function latestRevision(laws: DownloadedLaw[], title: string): DownloadedLaw | undefined {
@@ -30,10 +30,15 @@ function latestRevision(laws: DownloadedLaw[], title: string): DownloadedLaw | u
   ) ?? matches[0];
 }
 
-function RevisionBadge({ status }: { status: RevisionStatus }) {
+function RevisionBadge({ status }: { status: RevisionStatus | 'auto' }) {
   const cls =
-    status === 'current' ? 'badge-accent' : status === 'past' ? 'badge-muted' : 'badge-warning';
-  return <span className={`badge ${cls}`}>{REVISION_STATUS_LABEL[status]}</span>;
+    status === 'current' || status === 'auto'
+      ? 'badge-accent'
+      : status === 'past'
+        ? 'badge-muted'
+        : 'badge-warning';
+  const label = status === 'auto' ? '自動最新' : REVISION_STATUS_LABEL[status];
+  return <span className={`badge ${cls}`}>{label}</span>;
 }
 
 export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
@@ -44,7 +49,12 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
     set.groups.map((g) => ({
       uuid: g.uuid,
       title: g.title,
-      items: g.items.map((i) => ({ uuid: i.uuid, lawTitle: i.lawTitle, lawId: i.lawId })),
+      items: g.items.map((i) => ({
+        uuid: i.uuid,
+        lawTitle: i.lawTitle,
+        lawId: i.lawId,
+        autoLatest: i.autoLatest,
+      })),
     })),
   );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -69,7 +79,7 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
     setGroups((prev) => prev.filter((g) => g.uuid !== uuid));
   }
 
-  function addItem(group: EditGroup, lawTitle: string, lawId?: string) {
+  function addItem(group: EditGroup, lawTitle: string, lawId?: string, autoLatest = false) {
     const title = lawTitle.trim();
     if (!title) return;
     updateGroup(group.uuid, {
@@ -79,6 +89,7 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
           uuid: `new-${Date.now()}-${group.items.length}`,
           lawTitle: title,
           lawId,
+          autoLatest,
         },
       ],
     });
@@ -117,7 +128,11 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
           .filter((g) => g.title.trim())
           .map((g) => ({
             title: g.title.trim(),
-            items: g.items.map((i) => ({ lawTitle: i.lawTitle, lawId: i.lawId ?? null })),
+            items: g.items.map((i) => ({
+              lawTitle: i.lawTitle,
+              lawId: i.autoLatest ? null : i.lawId ?? null,
+              autoLatest: i.autoLatest === true,
+            })),
           })),
       });
       await queryClient.invalidateQueries({ queryKey: ['roppoSets'] });
@@ -160,7 +175,19 @@ export function RoppoSetEditor({ open, set, onClose, onDeleted }: Props) {
                 <li key={item.uuid} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-surface-muted">
                   <Icon name="book" size={14} className="text-accent" />
                   <span className="min-w-0 flex-1 truncate text-ink">{item.lawTitle}</span>
-                  {item.lawId && (() => {
+                  <button
+                    type="button"
+                    onClick={() => updateGroup(group.uuid, {
+                      items: group.items.map((i) => i.uuid === item.uuid
+                        ? { ...i, autoLatest: !i.autoLatest }
+                        : i),
+                    })}
+                    className={`badge ${item.autoLatest ? 'badge-accent' : 'badge-muted'}`}
+                    title="自動現行最新を使う"
+                  >
+                    {item.autoLatest ? '自動最新' : '自動'}
+                  </button>
+                  {!item.autoLatest && item.lawId && (() => {
                     const law = lib.laws.find((l) => l.filename === item.lawId);
                     if (!law) return null;
                     const siblings = lib.laws

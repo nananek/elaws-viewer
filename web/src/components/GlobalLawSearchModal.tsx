@@ -26,6 +26,7 @@ interface Hit {
   lawId?: string;
   /** e-Gov law id stored on a set item (may be absent). */
   setLawId?: string | null;
+  autoLatest?: boolean;
   title: string;
   lawNum?: string;
   enforcementDate?: string | null;
@@ -92,6 +93,7 @@ export function GlobalLawSearchModal({ open, onClose, initialQuery, initialScope
           kind: 'set',
           lawId: downloaded?.filename,
           setLawId: item.lawId,
+          autoLatest: item.autoLatest === true,
           title: item.lawTitle,
           lawNum: group.title,
           downloaded: Boolean(downloaded),
@@ -151,7 +153,11 @@ export function GlobalLawSearchModal({ open, onClose, initialQuery, initialScope
   function pick(hit: Hit) {
     if (hit.kind === 'set') {
       void opener
-        .openInSet(hit.title, hit.setLawId, lib.selectedSet?.readOnly ?? false)
+        .openInSet(
+          hit.title,
+          hit.setLawId,
+          (lib.selectedSet?.readOnly ?? false) || hit.autoLatest === true,
+        )
         .then(() => onClose())
         .catch((e) => alert(String(e)));
       return;

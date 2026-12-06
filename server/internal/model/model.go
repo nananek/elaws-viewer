@@ -114,10 +114,11 @@ type SearchHit struct {
 // RoppoItem is one law inside a 六法 set. LawID is optional; it is filled
 // when the client resolves the current e-Gov law for a title.
 type RoppoItem struct {
-	UUID     string  `json:"uuid"`
-	LawTitle string  `json:"lawTitle"`
-	LawID    *string `json:"lawId,omitempty"`
-	Order    int     `json:"order"`
+	UUID       string  `json:"uuid"`
+	LawTitle   string  `json:"lawTitle"`
+	LawID      *string `json:"lawId,omitempty"`
+	AutoLatest bool    `json:"autoLatest"`
+	Order      int     `json:"order"`
 }
 
 type RoppoGroup struct {

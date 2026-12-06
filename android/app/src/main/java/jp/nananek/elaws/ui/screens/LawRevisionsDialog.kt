@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +66,12 @@ fun LawRevisionsDialog(
     lawId: String,
     lawTitle: String,
     lawNum: String,
+    currentRevisionId: String? = lawId,
+    pinnedRevisionId: String? = null,
+    autoLatest: Boolean = false,
+    canSetAutoLatest: Boolean = false,
+    onAutoLatest: (() -> Unit)? = null,
+    onSelectRevision: ((String) -> Unit)? = null,
     onOpenLaw: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -99,6 +106,7 @@ fun LawRevisionsDialog(
             try {
                 val response = repository.downloadLaw(baseId, revisionId)
                 roppoViewModel.refresh()
+                onSelectRevision?.invoke(revisionId)
                 onOpenLaw(response.lawId)
             } catch (e: Exception) {
                 error = e.message ?: "版を取得できませんでした"
@@ -131,7 +139,7 @@ fun LawRevisionsDialog(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "$lawTitle · $lawNum",
+                        if (lawNum.isBlank()) lawTitle else "$lawTitle · $lawNum",
                         style = MaterialTheme.typography.bodySmall,
                         color = ElawsMuted,
                         maxLines = 1,
@@ -150,6 +158,57 @@ fun LawRevisionsDialog(
                     color = ElawsDanger,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 )
+            }
+
+            if (canSetAutoLatest || autoLatest) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                "自動最新",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ElawsInk,
+                            )
+                            if (autoLatest) {
+                                Text(
+                                    "設定中",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ElawsAccent,
+                                    modifier = Modifier
+                                        .background(ElawsAccentSoft, RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            "e-Gov の現行版を開きます",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ElawsMuted,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            onAutoLatest?.invoke()
+                            onDismiss()
+                        },
+                        enabled = onAutoLatest != null,
+                    ) {
+                        Text(
+                            if (autoLatest) "現行版を開く" else "この設定にする",
+                            color = ElawsAccent,
+                        )
+                    }
+                }
+                HorizontalDivider()
             }
 
             when {
@@ -190,7 +249,8 @@ fun LawRevisionsDialog(
                                 revision.revision_info.current_revision_status,
                             ) ?: computeRevisionStatus(revisionId, allIds)
                             val downloaded = state.laws.firstOrNull { it.filename == revisionId }
-                            val isOpen = revisionId == lawId
+                            val isOpen = revisionId == currentRevisionId
+                            val isPinned = revisionId == pinnedRevisionId
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -212,7 +272,11 @@ fun LawRevisionsDialog(
                                         RevisionBadge(status)
                                         if (isOpen) {
                                             Badge("表示中", ElawsAccentSoft, ElawsAccent)
-                                        } else if (downloaded != null) {
+                                        }
+                                        if (isPinned && !autoLatest) {
+                                            Badge("設定中", ElawsAccentSoft, ElawsAccent)
+                                        }
+                                        if (downloaded != null && !isOpen && !isPinned) {
                                             Badge("取得済み", ElawsSurfaceMuted, ElawsMuted)
                                         }
                                     }
@@ -229,6 +293,7 @@ fun LawRevisionsDialog(
                                 TextButton(
                                     onClick = {
                                         if (downloaded != null) {
+                                            onSelectRevision?.invoke(revisionId)
                                             onOpenLaw(downloaded.filename)
                                         } else {
                                             downloadAndOpen(revisionId)

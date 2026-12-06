@@ -124,10 +124,14 @@ export function RoppoSetModal({ open, onClose, onSearchAll }: Props) {
     );
   }
 
-  async function openItem(title: string, lawId?: string | null) {
+  async function openItem(title: string, lawId?: string | null, autoLatest = false) {
     setOpening(title);
     try {
-      await opener.openInSet(title, lawId, lib.selectedSet?.readOnly ?? false);
+      await opener.openInSet(
+        title,
+        lawId,
+        (lib.selectedSet?.readOnly ?? false) || autoLatest,
+      );
       onClose();
     } catch (e) {
       alert(String(e));
@@ -306,7 +310,7 @@ export function RoppoSetModal({ open, onClose, onSearchAll }: Props) {
                         >
                           <button
                             type="button"
-                            onClick={() => void openItem(item.lawTitle, item.lawId)}
+                            onClick={() => void openItem(item.lawTitle, item.lawId, item.autoLatest)}
                             disabled={opening === item.lawTitle}
                             className="min-w-0 flex-1 truncate text-left text-sm text-ink disabled:opacity-50"
                           >

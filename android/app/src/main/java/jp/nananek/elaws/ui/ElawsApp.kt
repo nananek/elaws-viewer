@@ -150,6 +150,7 @@ private fun MainNavigation(
     ) {
         composable("home") {
             HomeScreen(
+                repository = repository,
                 roppoViewModel = roppoViewModel,
                 recentLaw = recentLaw,
                 onOpenRecent = { recentLaw?.let { openLaw(it.lawId, null) } },

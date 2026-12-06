@@ -107,6 +107,7 @@ export function buildMySelectSet(
         uuid: law.uuid,
         lawTitle: law.lawTitle,
         lawId: law.filename,
+        autoLatest: false,
         order: index,
       }));
     return {
@@ -123,6 +124,7 @@ export function buildMySelectSet(
       uuid: law.uuid,
       lawTitle: law.lawTitle,
       lawId: law.filename,
+      autoLatest: false,
       order: index,
     }));
   if (uncategorized.length > 0) {
@@ -236,8 +238,9 @@ export function useLawOpener() {
 
   /**
    * Open a set item.
-   * - `latest=true` (official sets): resolve the current e-Gov revision and
-   *   open that exact revision, even when an older download exists.
+   * - `latest=true` (official sets / 自動最新 items): resolve the current
+   *   e-Gov revision and open that exact revision, even when an older
+   *   download exists.
    * - `lawId` (マイセレクト / pinned custom items): open that exact filename.
    * - otherwise: use the first downloaded match, or download the current law.
    */
@@ -247,14 +250,6 @@ export function useLawOpener() {
     latest = false,
   ): Promise<void> {
     const laws = queryClient.getQueryData<Awaited<ReturnType<typeof fetchLaws>>>(['laws'])?.laws;
-
-    if (lawId) {
-      const exact = laws?.find((law) => law.filename === lawId);
-      if (exact) {
-        void navigate({ to: '/law/$lawId', params: { lawId: exact.filename } });
-        return;
-      }
-    }
 
     if (latest) {
       const hits = await searchLawsRemote(title);
@@ -270,6 +265,14 @@ export function useLawOpener() {
           return;
         }
         await downloadAndOpen(current.law_info.law_id, revisionId);
+        return;
+      }
+    }
+
+    if (lawId) {
+      const exact = laws?.find((law) => law.filename === lawId);
+      if (exact) {
+        void navigate({ to: '/law/$lawId', params: { lawId: exact.filename } });
         return;
       }
     }

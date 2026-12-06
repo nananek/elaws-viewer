@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LawBody } from '@elaws/shared/types';
 import {
   computeRevisionStatus,
   REVISION_STATUS_LABEL,
@@ -15,7 +14,19 @@ import { Modal } from './Modal.js';
 
 interface Props {
   open: boolean;
-  body: LawBody;
+  /** Base law id, or a revision id whose prefix is the base law id. */
+  lawId: string;
+  lawTitle: string;
+  lawNum?: string;
+  /** Revision currently displayed in the viewer. */
+  currentRevisionId?: string | null;
+  /** Revision pinned to the set item. */
+  pinnedRevisionId?: string | null;
+  /** The set item is configured to follow e-Gov's current revision. */
+  autoLatest?: boolean;
+  canSetAutoLatest?: boolean;
+  onAutoLatest?: () => void | Promise<void>;
+  onSelectRevision?: (revisionId: string) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -34,21 +45,30 @@ function revisionStatus(
  * 改正履歴と版管理。
  *
  * e-Gov の `/law_revisions` を使い、現行・過去・未施行の版を一覧する。
- * 取得済みの版はそのまま開き、未取得の版はダウンロードしてから開く。
+ * 法令ビューアからは表示用、セットの項目からは版の選択・自動最新の設定に使う。
  */
-export function LawRevisionsModal({ open, body, onClose }: Props) {
+export function LawRevisionsModal({
+  open,
+  lawId,
+  lawTitle,
+  lawNum = '',
+  currentRevisionId = null,
+  pinnedRevisionId = null,
+  autoLatest = false,
+  canSetAutoLatest = false,
+  onAutoLatest,
+  onSelectRevision,
+  onClose,
+}: Props) {
   const lib = useRoppoLibrary();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
-  // body.lawId is a revision id such as `129..._20260624_...`. The revision
-  // list endpoint expects the base law id.
-  const lawId = body.lawId.split('_')[0] || body.lawId;
-
+  const baseLawId = lawId.split('_')[0] || lawId;
   const revisionsQuery = useQuery({
-    queryKey: ['lawRevisions', lawId],
-    queryFn: () => fetchLawRevisions(lawId),
+    queryKey: ['lawRevisions', baseLawId],
+    queryFn: () => fetchLawRevisions(baseLawId),
     enabled: open,
     staleTime: 60_000,
   });
@@ -64,18 +84,40 @@ export function LawRevisionsModal({ open, body, onClose }: Props) {
   );
 
   const downloadMutation = useMutation({
-    mutationFn: (revisionId: string) => downloadLaw(lawId, revisionId),
-    onSuccess: (r) => {
-      void queryClient.invalidateQueries({ queryKey: ['laws'] });
-      void navigate({ to: '/law/$lawId', params: { lawId: r.lawId } });
-      onClose();
-    },
-    onError: (e) => setError(String(e)),
+    mutationFn: (revisionId: string) => downloadLaw(baseLawId, revisionId),
   });
 
   function openRevision(filename: string) {
     void navigate({ to: '/law/$lawId', params: { lawId: filename } });
     onClose();
+  }
+
+  async function chooseRevision(revisionId: string, downloadedFilename?: string) {
+    setError(null);
+    try {
+      await onSelectRevision?.(revisionId);
+      if (downloadedFilename) {
+        openRevision(downloadedFilename);
+        return;
+      }
+      const result = await downloadMutation.mutateAsync(revisionId);
+      await queryClient.invalidateQueries({ queryKey: ['laws'] });
+      void navigate({ to: '/law/$lawId', params: { lawId: result.lawId } });
+      onClose();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function chooseAutoLatest() {
+    if (!onAutoLatest) return;
+    setError(null);
+    try {
+      await onAutoLatest();
+      onClose();
+    } catch (e) {
+      setError(String(e));
+    }
   }
 
   return (
@@ -92,7 +134,7 @@ export function LawRevisionsModal({ open, body, onClose }: Props) {
             改正履歴
           </h2>
           <p className="truncate text-sm text-muted">
-            {body.lawTitle} · {body.lawNum}
+            {lawTitle}{lawNum ? ` · ${lawNum}` : ''}
           </p>
         </div>
         <button type="button" onClick={onClose} className="icon-btn ml-auto" aria-label="閉じる">
@@ -103,6 +145,26 @@ export function LawRevisionsModal({ open, body, onClose }: Props) {
       {error && (
         <div className="mx-4 mt-3 rounded-md border border-[#e3bdb8] bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
           {error}
+        </div>
+      )}
+
+      {(canSetAutoLatest || autoLatest) && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3" data-testid="law-revision-auto">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-ink">自動最新</span>
+              {autoLatest && <span className="badge badge-accent">設定中</span>}
+            </div>
+            <p className="text-sm text-muted">e-Gov の現行版を開きます</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void chooseAutoLatest()}
+            disabled={!onAutoLatest || downloadMutation.isPending}
+            className={autoLatest ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}
+          >
+            {autoLatest ? '現行版を開く' : 'この設定にする'}
+          </button>
         </div>
       )}
 
@@ -127,7 +189,8 @@ export function LawRevisionsModal({ open, body, onClose }: Props) {
               allRevisionIds,
             );
             const downloaded = lib.laws.find((law) => law.filename === revisionId);
-            const isOpen = revisionId === body.lawId;
+            const isOpen = revisionId === currentRevisionId;
+            const isPinned = revisionId === pinnedRevisionId;
             const busy = downloadMutation.isPending &&
               downloadMutation.variables === revisionId;
             return (
@@ -151,31 +214,21 @@ export function LawRevisionsModal({ open, body, onClose }: Props) {
                       {REVISION_STATUS_LABEL[status]}
                     </span>
                     {isOpen && <span className="badge badge-accent">表示中</span>}
-                    {downloaded && !isOpen && <span className="badge badge-muted">取得済み</span>}
+                    {isPinned && !autoLatest && <span className="badge badge-accent">設定中</span>}
+                    {downloaded && !isOpen && !isPinned && <span className="badge badge-muted">取得済み</span>}
                   </div>
                   <div className="mt-0.5 truncate font-mono text-xs text-muted">
                     {revisionId}
                   </div>
                 </div>
-                {downloaded ? (
-                  <button
-                    type="button"
-                    onClick={() => openRevision(downloaded.filename)}
-                    disabled={isOpen}
-                    className="btn btn-ghost btn-sm"
-                  >
-                    {isOpen ? '表示中' : '開く'}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => downloadMutation.mutate(revisionId)}
-                    disabled={downloadMutation.isPending}
-                    className="btn btn-primary btn-sm"
-                  >
-                    {busy ? '取得中…' : '取得して開く'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void chooseRevision(revisionId, downloaded?.filename)}
+                  disabled={isOpen || downloadMutation.isPending}
+                  className={downloaded ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}
+                >
+                  {isOpen ? '表示中' : busy ? '取得中…' : downloaded ? '開く' : '取得して開く'}
+                </button>
               </li>
             );
           })}
