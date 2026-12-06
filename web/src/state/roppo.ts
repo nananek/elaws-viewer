@@ -11,6 +11,7 @@ import {
   type RoppoSet,
 } from '../api/roppoSets.js';
 import { useTabs } from './tabs.js';
+import { latestInForceFilename } from '@elaws/shared/revision';
 import { create } from 'zustand';
 
 const SELECTED_KEY = 'elaws.roppoSetId';
@@ -39,6 +40,20 @@ export function findDownloadedLaw(
 ): DownloadedLaw | undefined {
   const needle = normalizeLawTitle(title);
   return laws?.find((law) => normalizeLawTitle(law.lawTitle) === needle);
+}
+
+/** The latest already-enforced download for a title. Official sets open the
+ *  current e-Gov revision, so their status badge must not point at an older
+ *  download that merely happens to come first in the list. */
+export function findLatestDownloadedLaw(
+  laws: DownloadedLaw[] | undefined,
+  title: string,
+): DownloadedLaw | undefined {
+  const needle = normalizeLawTitle(title);
+  const matches = laws?.filter((law) => normalizeLawTitle(law.lawTitle) === needle) ?? [];
+  if (matches.length <= 1) return matches[0];
+  const latest = latestInForceFilename(matches.map((law) => law.filename));
+  return matches.find((law) => law.filename === latest) ?? matches[0];
 }
 
 /** Seed the official sets once. マイセレクト六法 is a view over the

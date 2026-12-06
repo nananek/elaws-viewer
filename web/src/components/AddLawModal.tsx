@@ -5,8 +5,10 @@ import {
   type EgovSearchResponse,
   downloadLaw,
   fetchLawRevisions,
+  fetchLaws,
   searchLawsRemote,
 } from '../api/laws.js';
+import { REVISION_STATUS_LABEL, revisionStatusFromEgov } from '@elaws/shared/revision';
 import { Icon } from './Icon.js';
 import { Modal } from './Modal.js';
 
@@ -78,9 +80,18 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
     staleTime: 30_000,
   });
 
+  const revisionsKey = revisionsFor
+    ? revisionsFor.law_info.law_num || revisionsFor.law_info.law_id
+    : '';
   const revisionsQuery = useQuery({
-    queryKey: ['laws', 'revisions', revisionsFor?.law_info.law_num],
-    queryFn: () => fetchLawRevisions(revisionsFor!.law_info.law_num),
+    queryKey: ['laws', 'revisions', revisionsKey],
+    queryFn: () => fetchLawRevisions(revisionsKey),
+    enabled: open && revisionsKey !== '',
+    staleTime: 30_000,
+  });
+  const lawsQuery = useQuery({
+    queryKey: ['laws'],
+    queryFn: fetchLaws,
     enabled: open && !!revisionsFor,
     staleTime: 30_000,
   });
@@ -106,6 +117,11 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
     downloadMutation.mutate({ lawId: h.law_info.law_id, revisionId });
   }
 
+  function openDownloaded(filename: string) {
+    void navigate({ to: '/law/$lawId', params: { lawId: filename } });
+    onClose();
+  }
+
   return (
     <Modal
       open={open}
@@ -117,7 +133,7 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
       <div className="dialog-header">
         <div className="min-w-0">
           <h2 id="add-law-title" className="text-base font-bold text-ink">法令を追加</h2>
-          <p className="text-sm text-muted">e-Gov を検索してダウンロードします</p>
+          <p className="text-sm text-muted">現行版・過去版・未施行版を選んで追加できます</p>
         </div>
         <button type="button" onClick={onClose} className="icon-btn ml-auto" aria-label="閉じる">
           <Icon name="close" size={18} />
@@ -181,7 +197,7 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
                   className="btn btn-ghost btn-sm"
                   data-testid="add-law-other-revisions"
                 >
-                  他の版を見る
+                  改正履歴を見る
                 </button>
                 <button
                   type="button"
@@ -221,6 +237,12 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
                 const isDefault =
                   defaultRevision?.revision_info.law_revision_id ===
                   r.revision_info.law_revision_id;
+                const status = revisionStatusFromEgov(
+                  r.revision_info.current_revision_status,
+                );
+                const downloaded = (lawsQuery.data?.laws ?? []).find(
+                  (law) => law.filename === r.revision_info.law_revision_id,
+                );
                 return (
                   <li
                     key={r.revision_info.law_revision_id}
@@ -228,25 +250,39 @@ export function AddLawModal({ open, onClose, initialQuery = '' }: Props) {
                     data-testid="add-law-revision"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-mono text-sm text-ink">
-                        {r.revision_info.law_revision_id}
-                      </div>
-                      <div className="text-sm text-muted">
-                        {r.revision_info.amendment_enforcement_date
-                          ? `${r.revision_info.amendment_enforcement_date} 施行`
-                          : '施行日不明'}
-                        {isDefault && (
-                          <span className="badge badge-accent ml-2">既定（最新施行済）</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-ink">
+                          {r.revision_info.amendment_enforcement_date ?? '施行日不明'}
+                        </span>
+                        {status && (
+                          <span className={`badge ${
+                            status === 'current'
+                              ? 'badge-accent'
+                              : status === 'past'
+                                ? 'badge-muted'
+                                : 'badge-warning'
+                          }`}>
+                            {REVISION_STATUS_LABEL[status]}
+                          </span>
                         )}
+                        {isDefault && <span className="badge badge-accent">既定</span>}
+                        {downloaded && <span className="badge badge-muted">取得済み</span>}
+                      </div>
+                      <div className="mt-0.5 truncate font-mono text-xs text-muted">
+                        {r.revision_info.law_revision_id}
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => downloadHit(r, r.revision_info.law_revision_id)}
+                      onClick={() =>
+                        downloaded
+                          ? openDownloaded(downloaded.filename)
+                          : downloadHit(r, r.revision_info.law_revision_id)
+                      }
                       disabled={downloadMutation.isPending}
-                      className="btn btn-primary btn-sm"
+                      className={downloaded ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}
                     >
-                      この版を追加
+                      {downloaded ? '開く' : 'この版を追加'}
                     </button>
                   </li>
                 );

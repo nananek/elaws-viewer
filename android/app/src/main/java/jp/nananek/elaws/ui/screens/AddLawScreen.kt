@@ -40,9 +40,12 @@ import jp.nananek.elaws.ui.components.ElawsTopAppBar
 import jp.nananek.elaws.ui.components.ErrorBanner
 import jp.nananek.elaws.ui.components.LoadingState
 import jp.nananek.elaws.ui.components.PrimaryButton
+import jp.nananek.elaws.ui.components.RevisionBadge
 import jp.nananek.elaws.ui.theme.ElawsBg
 import jp.nananek.elaws.ui.theme.ElawsMuted
 import jp.nananek.elaws.ui.viewmodel.AddLawViewModel
+import jp.nananek.elaws.util.computeRevisionStatus
+import jp.nananek.elaws.util.revisionStatusFromEgov
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,7 +122,7 @@ fun AddLawScreen(
         ) {
             Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 Text(
-                    "他の版を追加",
+                    "改正履歴",
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
@@ -138,38 +141,50 @@ fun AddLawScreen(
                         color = ElawsMuted,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                     )
-                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
-                        items(state.revisions, key = { it.revision_info.law_revision_id }) { revision ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        revision.revision_info.law_revision_id,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        revision.revision_info.amendment_enforcement_date
-                                            ?.let { "$it 施行" } ?: "施行日不明",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = ElawsMuted,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                TextButton(
-                                    onClick = {
-                                        vm.download(
-                                            revisionsFor,
-                                            revision.revision_info.law_revision_id,
+                    else -> {
+                        val allIds = state.revisions.map { it.revision_info.law_revision_id }
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+                            items(state.revisions, key = { it.revision_info.law_revision_id }) { revision ->
+                                val revisionId = revision.revision_info.law_revision_id
+                                val status = revisionStatusFromEgov(
+                                    revision.revision_info.current_revision_status,
+                                ) ?: computeRevisionStatus(revisionId, allIds)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(
+                                                revision.revision_info.amendment_enforcement_date
+                                                    ?: "施行日不明",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                            )
+                                            RevisionBadge(status)
+                                        }
+                                        Text(
+                                            revisionId,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = ElawsMuted,
                                         )
-                                    },
-                                    enabled = !state.downloading,
-                                ) { Text("この版を追加") }
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    TextButton(
+                                        onClick = {
+                                            vm.download(revisionsFor, revisionId)
+                                        },
+                                        enabled = !state.downloading,
+                                    ) { Text("この版を追加") }
+                                }
                             }
                         }
                     }
@@ -209,7 +224,7 @@ private fun ResultRow(
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onOtherRevisions, enabled = !downloading) {
-                    Text("他の版を見る")
+                    Text("改正履歴を見る")
                 }
                 Spacer(Modifier.weight(1f))
                 PrimaryButton(

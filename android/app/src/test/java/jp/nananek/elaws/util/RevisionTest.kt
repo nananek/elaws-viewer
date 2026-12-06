@@ -1,5 +1,6 @@
 package jp.nananek.elaws.util
 
+import jp.nananek.elaws.data.DownloadedLaw
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -32,6 +33,33 @@ class RevisionTest {
             today,
         )
         assertEquals(RevisionStatus.Past, status)
+    }
+
+    @Test
+    fun mapsEgovRevisionStatus() {
+        assertEquals(RevisionStatus.Current, revisionStatusFromEgov("CurrentEnforced"))
+        assertEquals(RevisionStatus.Past, revisionStatusFromEgov("PreviousEnforced"))
+        assertEquals(RevisionStatus.Future, revisionStatusFromEgov("UnEnforced"))
+        assertEquals(RevisionStatus.Past, revisionStatusFromEgov("Repeal"))
+        assertNull(revisionStatusFromEgov(null))
+    }
+
+    @Test
+    fun latestDownloadedLawPrefersTheCurrentRevision() {
+        val old = DownloadedLaw(
+            uuid = "old",
+            lawNum = "明治二十九年法律第八十九号",
+            lawTitle = "民法",
+            filename = "129AC0000000089_20240401_old",
+        )
+        val current = DownloadedLaw(
+            uuid = "current",
+            lawNum = "明治二十九年法律第八十九号",
+            lawTitle = "民法",
+            filename = "129AC0000000089_20250401_current",
+        )
+        assertEquals(current, findLatestDownloadedLaw(listOf(old, current), "民法"))
+        assertEquals(current, findLatestDownloadedLaw(listOf(current, old), "民法"))
     }
 
     @Test

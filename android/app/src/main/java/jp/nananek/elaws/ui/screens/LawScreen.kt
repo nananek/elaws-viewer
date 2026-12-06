@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FormatColorFill
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
@@ -100,6 +101,7 @@ import jp.nananek.elaws.ui.theme.VisualStyles
 import jp.nananek.elaws.ui.theme.styleFor
 import jp.nananek.elaws.ui.theme.tagColor
 import jp.nananek.elaws.ui.viewmodel.LawViewModel
+import jp.nananek.elaws.ui.viewmodel.RoppoViewModel
 import jp.nananek.elaws.ui.viewmodel.TabsViewModel
 import jp.nananek.elaws.util.LawSearchResult
 import jp.nananek.elaws.util.LawSelectionAction
@@ -116,6 +118,7 @@ fun LawScreen(
     lawId: String,
     initialAnchor: String?,
     tabsViewModel: TabsViewModel,
+    roppoViewModel: RoppoViewModel,
     onOpenLaw: (String) -> Unit,
     onOpenTabs: () -> Unit,
     onLawOpened: (lawId: String, title: String) -> Unit,
@@ -135,6 +138,7 @@ fun LawScreen(
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showHighlights by rememberSaveable { mutableStateOf(false) }
     var showJump by rememberSaveable { mutableStateOf(false) }
+    var showRevisions by rememberSaveable { mutableStateOf(false) }
     var showMore by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
     var revealHidden by rememberSaveable { mutableStateOf(false) }
@@ -206,6 +210,11 @@ fun LawScreen(
                                 text = { Text("条文ジャンプ") },
                                 leadingIcon = { Icon(Icons.Outlined.Dialpad, contentDescription = null) },
                                 onClick = { showMore = false; showJump = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("改正履歴") },
+                                leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
+                                onClick = { showMore = false; showRevisions = true },
                             )
                             DropdownMenuItem(
                                 text = { Text("ハイライト一覧") },
@@ -674,6 +683,22 @@ fun LawScreen(
             onNotFound = {
                 scope.launch { snackbar.showBrief("その条文は見つかりませんでした") }
             },
+        )
+    }
+
+    if (showRevisions && state.body != null) {
+        val body = state.body!!
+        LawRevisionsDialog(
+            repository = repository,
+            roppoViewModel = roppoViewModel,
+            lawId = body.lawId,
+            lawTitle = body.lawTitle,
+            lawNum = body.lawNum,
+            onOpenLaw = { target ->
+                showRevisions = false
+                onOpenLaw(target)
+            },
+            onDismiss = { showRevisions = false },
         )
     }
 

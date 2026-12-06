@@ -20,6 +20,7 @@ import { SelectionMenu } from './SelectionMenu.js';
 import { EditSelectionMenu } from './EditSelectionMenu.js';
 import { AnchorJumpModal } from '../AnchorJumpModal.js';
 import { InLawSearchModal } from '../InLawSearchModal.js';
+import { LawRevisionsModal } from '../LawRevisionsModal.js';
 import { Icon } from '../Icon.js';
 
 interface Props {
@@ -73,10 +74,11 @@ export function LawViewer({ body }: Props) {
   const articleRef = useRef<HTMLElement>(null);
   const [jumpOpen, setJumpOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [focusedAnchor, setFocusedAnchor] = useState<string | null>(null);
 
   const leafUnits = useMemo(() => flattenLeafUnits(body.nodes), [body.nodes]);
-  const modalOpen = jumpOpen || searchOpen;
+  const modalOpen = jumpOpen || searchOpen || revisionsOpen;
 
   function scrollFocusedIntoView(anchor: string) {
     const root = contentRef.current;
@@ -362,6 +364,15 @@ export function LawViewer({ body }: Props) {
                 </span>
               )}
               <span className="text-sm text-muted">{body.lawNum}</span>
+              <button
+                type="button"
+                onClick={() => setRevisionsOpen(true)}
+                className="btn btn-ghost btn-sm"
+                data-testid="law-revisions-button"
+              >
+                <Icon name="history" size={15} />
+                改正履歴
+              </button>
             </div>
           </div>
         </div>
@@ -415,6 +426,13 @@ export function LawViewer({ body }: Props) {
               scrollToAnchor(contentRef.current, anchor);
               setFocusedAnchor(anchor);
             }}
+          />
+        )}
+        {revisionsOpen && (
+          <LawRevisionsModal
+            open
+            body={body}
+            onClose={() => setRevisionsOpen(false)}
           />
         )}
       </section>

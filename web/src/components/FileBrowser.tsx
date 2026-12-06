@@ -15,7 +15,7 @@ import { deleteLaw, downloadLaw } from '../api/laws.js';
 import { createRoppoSet } from '../api/roppoSets.js';
 import { RoppoSetEditor } from './RoppoSetEditor.js';
 import { clearRecentLaw, useRecentLaw } from '../state/recent.js';
-import { MY_SELECT_ID, MY_SELECT_NAME, findDownloadedLaw, normalizeRoppoSet, resolveLawId, useLawOpener, useRoppoLibrary } from '../state/roppo.js';
+import { MY_SELECT_ID, MY_SELECT_NAME, findDownloadedLaw, findLatestDownloadedLaw, normalizeRoppoSet, resolveLawId, useLawOpener, useRoppoLibrary } from '../state/roppo.js';
 import { AddLawModal } from './AddLawModal.js';
 import { Icon } from './Icon.js';
 
@@ -435,8 +435,12 @@ export function FileBrowser() {
                   const law = item.lawId
                     ? lib.laws.find((l) => l.filename === item.lawId) ??
                       findDownloadedLaw(lib.laws, item.lawTitle)
-                    : findDownloadedLaw(lib.laws, item.lawTitle);
-                  const status = revisionStatus(law, lib.laws);
+                    : findLatestDownloadedLaw(lib.laws, item.lawTitle);
+                  // Official sets always resolve e-Gov's current revision when
+                  // opened, so their badge must not describe an older download.
+                  const status: RevisionStatus | null = selectedSet.readOnly && law
+                    ? 'current'
+                    : revisionStatus(law, lib.laws);
                   return (
                     <div key={item.uuid} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-surface-muted">
                       <Icon name="book" size={16} className="shrink-0 text-accent" />

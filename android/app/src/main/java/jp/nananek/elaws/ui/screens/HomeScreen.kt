@@ -90,6 +90,7 @@ import jp.nananek.elaws.ui.components.ElawsCard
 import jp.nananek.elaws.ui.components.ElawsTextField
 import jp.nananek.elaws.ui.components.EmptyState
 import jp.nananek.elaws.ui.components.PrimaryButton
+import jp.nananek.elaws.ui.components.RevisionBadge
 import jp.nananek.elaws.ui.components.SecondaryButton
 import jp.nananek.elaws.ui.components.showBrief
 import jp.nananek.elaws.ui.theme.ElawsAccent
@@ -105,6 +106,7 @@ import jp.nananek.elaws.util.RevisionStatus
 import jp.nananek.elaws.util.computeRevisionStatus
 import jp.nananek.elaws.util.buildHomeTree
 import jp.nananek.elaws.util.findDownloadedLaw
+import jp.nananek.elaws.util.findLatestDownloadedLaw
 import jp.nananek.elaws.util.findHomeNode
 import jp.nananek.elaws.util.UNCATEGORIZED_FOLDER
 import jp.nananek.elaws.util.homeAncestors
@@ -150,24 +152,6 @@ private fun revisionStatus(law: DownloadedLaw?, laws: List<DownloadedLaw>): Revi
     if (law == null) return null
     val siblings = laws.filter { it.lawNum == law.lawNum }.map { it.filename }
     return computeRevisionStatus(law.filename, siblings)
-}
-
-@Composable
-private fun RevisionBadge(status: RevisionStatus) {
-    val (bg, fg) = when (status) {
-        RevisionStatus.Current -> ElawsAccentSoft to ElawsAccent
-        RevisionStatus.Past -> ElawsSurfaceMuted to ElawsMuted
-        RevisionStatus.Future -> androidx.compose.ui.graphics.Color(0xFFFBF1DC) to
-            androidx.compose.ui.graphics.Color(0xFF6B4D13)
-    }
-    Text(
-        status.label,
-        style = MaterialTheme.typography.labelSmall,
-        color = fg,
-        modifier = Modifier
-            .background(bg, RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    )
 }
 
 @Composable
@@ -426,6 +410,7 @@ fun HomeScreen(
                             items = currentGroup?.items.orEmpty(),
                             laws = state.laws,
                             query = query,
+                            official = currentSet?.readOnly == true,
                             busyTitle = state.busyTitle,
                             onOpenItem = { item ->
                                 roppoViewModel.openItem(item.lawTitle, item.lawId, latest = currentSet?.readOnly == true) { lawId ->
@@ -1171,6 +1156,7 @@ private fun SetGroupContent(
     items: List<jp.nananek.elaws.data.RoppoItem>,
     laws: List<DownloadedLaw>,
     query: String,
+    official: Boolean,
     busyTitle: String?,
     onOpenItem: (jp.nananek.elaws.data.RoppoItem) -> Unit,
 ) {
@@ -1195,8 +1181,14 @@ private fun SetGroupContent(
         items(visible, key = { it.uuid }) { item ->
             val downloaded = item.lawId
                 ?.let { id -> laws.firstOrNull { it.filename == id } }
-                ?: findDownloadedLaw(laws, item.lawTitle)
-            val status = revisionStatus(downloaded, laws)
+                ?: findLatestDownloadedLaw(laws, item.lawTitle)
+            // Official sets open e-Gov's current revision, so an older download
+            // must not be labelled 過去法 here.
+            val status = if (official && downloaded != null) {
+                RevisionStatus.Current
+            } else {
+                revisionStatus(downloaded, laws)
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

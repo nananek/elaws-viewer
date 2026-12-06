@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   parseEnforcementDate,
   computeRevisionStatus,
+  latestInForceFilename,
+  revisionStatusFromEgov,
 } from './revision.js';
 
 describe('parseEnforcementDate', () => {
@@ -81,5 +83,34 @@ describe('computeRevisionStatus', () => {
 
   it('unparseable target filename falls back to 現行最新', () => {
     expect(computeRevisionStatus('129AC0000000089', [], today)).toBe('current');
+  });
+});
+
+describe('revisionStatusFromEgov', () => {
+  it('maps e-Gov statuses to the viewer labels', () => {
+    expect(revisionStatusFromEgov('CurrentEnforced')).toBe('current');
+    expect(revisionStatusFromEgov('PreviousEnforced')).toBe('past');
+    expect(revisionStatusFromEgov('UnEnforced')).toBe('future');
+    expect(revisionStatusFromEgov('Repeal')).toBe('past');
+    expect(revisionStatusFromEgov(null)).toBeNull();
+  });
+});
+
+describe('latestInForceFilename', () => {
+  const today = new Date(Date.UTC(2026, 4, 29)); // 2026-05-29
+  const current = '129AC0000000089_20260401_506AC0000000033';
+  const older = '129AC0000000089_20240524_506AC0000000033';
+  const future = '129AC0000000089_20270401_508AC0000000045';
+
+  it('picks the latest already-enforced revision', () => {
+    expect(latestInForceFilename([older, current], today)).toBe(current);
+  });
+
+  it('ignores not-yet-enforced revisions', () => {
+    expect(latestInForceFilename([older, current, future], today)).toBe(current);
+  });
+
+  it('returns null when nothing is in force', () => {
+    expect(latestInForceFilename([future], today)).toBeNull();
   });
 });

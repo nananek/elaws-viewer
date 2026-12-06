@@ -228,6 +228,7 @@ private fun MainNavigation(
                 lawId = lawId,
                 initialAnchor = anchor,
                 tabsViewModel = tabsViewModel,
+                roppoViewModel = roppoViewModel,
                 onOpenLaw = { target -> openLaw(target, null) },
                 onOpenTabs = { showTabs = true },
                 onLawOpened = { id, title ->

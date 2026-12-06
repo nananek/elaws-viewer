@@ -112,6 +112,44 @@ test.describe('File browser — 六法セット', () => {
     await expect(main.getByRole('button', { name: /日本国憲法 未取得/ })).toBeVisible();
   });
 
+  test('official set badge shows 現行最新 even when an older revision is listed first', async ({ page }) => {
+    const base = {
+      lawNum: '明治二十九年法律第八十九号',
+      lawTitle: '民法',
+      lawEdition: '',
+      mishikoLawNum: '',
+      filepath: '/',
+      order: 0,
+      title: '',
+      isDeleted: false,
+      addedDate: '2026-01-01T00:00:00Z',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    await page.route('**/api/laws', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: API,
+        body: JSON.stringify({
+          count: 2,
+          // The old revision comes first, as it did on the live server.
+          laws: [
+            { ...base, uuid: 'minpo-old', filename: '129AC0000000089_20260401_506AC0000000033' },
+            { ...base, uuid: 'minpo-current', filename: '129AC0000000089_20260624_508AC0000000045' },
+          ],
+        }),
+      }),
+    );
+
+    await page.goto('/');
+    await page.getByTestId('roppo-set-shihou').click();
+    const main = page.getByTestId('file-browser-content');
+    await main.getByRole('button', { name: /民法/ }).last().click();
+
+    await expect(main.locator('[data-revision-status="current"]')).toHaveText('現行最新');
+    await expect(main.locator('[data-revision-status="past"]')).toHaveCount(0);
+  });
+
   test('last selected set is restored after reload', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('roppo-set-shihou').click();
