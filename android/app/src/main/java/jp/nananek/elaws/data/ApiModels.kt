@@ -29,6 +29,7 @@ data class DownloadedLaw(
     val lawEdition: String = "",
     val lawNo: String = "",
     val filename: String,
+    val autoLatest: Boolean = false,
     val filepath: String = "/",
     val order: Int = 0,
     val title: String = "",

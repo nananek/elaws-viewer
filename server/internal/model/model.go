@@ -26,6 +26,7 @@ type DownloadedLaw struct {
 	LawEdition string  `json:"lawEdition"`
 	LawNo      string  `json:"lawNo"`
 	Filename   string  `json:"filename"`
+	AutoLatest bool    `json:"autoLatest"`
 	Filepath   string  `json:"filepath"`
 	Order      int     `json:"order"`
 	Title      string  `json:"title"`

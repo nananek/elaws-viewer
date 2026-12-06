@@ -415,7 +415,7 @@ class RoppoViewModel(
                             uuid = law.uuid,
                             lawTitle = law.lawTitle,
                             lawId = law.filename,
-                            autoLatest = true,
+                            autoLatest = law.autoLatest,
                             order = index,
                         )
                     },
@@ -429,7 +429,7 @@ class RoppoViewModel(
                     uuid = law.uuid,
                     lawTitle = law.lawTitle,
                     lawId = law.filename,
-                    autoLatest = true,
+                    autoLatest = law.autoLatest,
                     order = index,
                 )
             }

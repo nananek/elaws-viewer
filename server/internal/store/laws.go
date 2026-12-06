@@ -289,7 +289,7 @@ func (s *Store) LawNumByFilename(filename string) (string, error) {
 
 func (s *Store) ListDownloadedLaws() ([]model.DownloadedLaw, error) {
 	rows, err := s.db.Query(`
-		SELECT d.uuid, d.law_num, d.law_title, d.law_edition, d.filename, d.filepath,
+		SELECT d.uuid, d.law_num, d.law_title, d.law_edition, d.filename, d.auto_latest, d.filepath,
 		       d.order_index, d.title, d.added_date, d.mishiko_law_num, d.is_deleted,
 		       d.created_at, d.updated_at
 		FROM downloads d
@@ -307,15 +307,17 @@ func (s *Store) ListDownloadedLaws() ([]model.DownloadedLaw, error) {
 	for rows.Next() {
 		var d model.DownloadedLaw
 		var added sql.NullString
-		var deleted int
+		var deleted, autoLatest int
 		if err := rows.Scan(&d.UUID, &d.LawNum, &d.LawTitle, &d.LawEdition, &d.Filename,
-			&d.Filepath, &d.Order, &d.Title, &added, &d.Mishiko, &deleted, &d.CreatedAt, &d.UpdatedAt); err != nil {
+			&autoLatest, &d.Filepath, &d.Order, &d.Title, &added, &d.Mishiko, &deleted,
+			&d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if added.Valid {
 			d.AddedDate = &added.String
 		}
 		d.LawNo = d.LawNum
+		d.AutoLatest = autoLatest != 0
 		d.IsDeleted = deleted != 0
 		out = append(out, d)
 	}

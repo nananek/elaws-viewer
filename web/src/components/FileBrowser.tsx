@@ -623,7 +623,7 @@ export function FileBrowser() {
                   <button
                     type="button"
                     onClick={() => {
-                      void opener.openInSet(law.lawTitle, null, true)
+                      void opener.openInSet(law.lawTitle, law.filename, law.autoLatest === true)
                         .catch((e) => alert(String(e)));
                     }}
                     className="min-w-0 flex-1 rounded-md py-1 text-left"
@@ -631,7 +631,9 @@ export function FileBrowser() {
                     <span className="block truncate font-medium text-ink">{law.lawTitle}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
                       {law.lawNum}
-                      <RevisionBadge status="auto" />
+                      <RevisionBadge
+                        status={law.autoLatest ? 'auto' : revisionStatus(law, lib.laws)}
+                      />
                     </span>
                   </button>
                   <button

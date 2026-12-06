@@ -334,8 +334,8 @@ test.describe('File browser — 六法セット', () => {
         body: JSON.stringify({
           count: 2,
           laws: [
-            { ...base, uuid: 'law-old', filename: '129AC0000000089_20200401_old' },
-            { ...base, uuid: 'law-new', filename: '129AC0000000089_20260401_new' },
+            { ...base, uuid: 'law-old', filename: '129AC0000000089_20200401_old', autoLatest: true },
+            { ...base, uuid: 'law-new', filename: '129AC0000000089_20260401_new', autoLatest: true },
           ],
         }),
       }),

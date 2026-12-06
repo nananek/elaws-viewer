@@ -173,6 +173,7 @@ func (s *Store) migrate() error {
 			mishiko_law_num TEXT NOT NULL DEFAULT '',
 			added_date TEXT,
 			filename TEXT NOT NULL,
+			auto_latest INTEGER NOT NULL DEFAULT 0,
 			is_deleted INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
@@ -272,6 +273,20 @@ func (s *Store) migrate() error {
 		UPDATE roppo_set_items SET auto_latest = 1
 		WHERE set_uuid IN (SELECT uuid FROM roppo_sets WHERE read_only = 1)`); err != nil {
 		return err
+	}
+
+	// The library started as pinned downloads. On the first deploy that adds
+	// this column, switch the existing library rows to auto-latest. Downloads
+	// added later keep the default (pinned) until the user switches them.
+	if ok, err := s.hasColumn("downloads", "auto_latest"); err != nil {
+		return err
+	} else if !ok {
+		if _, err := s.db.Exec(`ALTER TABLE downloads ADD COLUMN auto_latest INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+		if _, err := s.db.Exec(`UPDATE downloads SET auto_latest = 1`); err != nil {
+			return err
+		}
 	}
 
 	// Default tag slots. Titles are user-editable from the タグ page.

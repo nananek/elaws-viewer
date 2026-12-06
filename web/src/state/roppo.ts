@@ -107,7 +107,7 @@ export function buildMySelectSet(
         uuid: law.uuid,
         lawTitle: law.lawTitle,
         lawId: law.filename,
-        autoLatest: true,
+        autoLatest: law.autoLatest === true,
         order: index,
       }));
     return {
@@ -124,7 +124,7 @@ export function buildMySelectSet(
       uuid: law.uuid,
       lawTitle: law.lawTitle,
       lawId: law.filename,
-      autoLatest: true,
+      autoLatest: law.autoLatest === true,
       order: index,
     }));
   if (uncategorized.length > 0) {
