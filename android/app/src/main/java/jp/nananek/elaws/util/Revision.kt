@@ -23,6 +23,14 @@ fun parseEnforcementDate(filename: String): LocalDate? {
     }.getOrNull()
 }
 
+fun revisionStatusFromEgov(status: String?): RevisionStatus? = when (status) {
+    "CurrentEnforced" -> RevisionStatus.Current
+    "PreviousEnforced" -> RevisionStatus.Past
+    "UnEnforced" -> RevisionStatus.Future
+    "Repeal" -> RevisionStatus.Past
+    else -> null
+}
+
 fun computeRevisionStatus(
     targetFilename: String,
     siblings: List<String>,

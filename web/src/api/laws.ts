@@ -55,7 +55,12 @@ export interface EgovSearchResponse {
   next_offset: number;
   laws: Array<{
     law_info: { law_id: string; law_num: string };
-    revision_info: { law_title: string; law_revision_id: string; amendment_enforcement_date: string | null };
+    revision_info: {
+      law_title: string;
+      law_revision_id: string;
+      amendment_enforcement_date: string | null;
+      current_revision_status?: string | null;
+    };
   }>;
 }
 

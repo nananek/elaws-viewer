@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -17,12 +16,16 @@ const baseURL = "https://laws.e-gov.go.jp/api/2"
 
 type Client struct {
 	http    *http.Client
+	base    string
 	mu      sync.Mutex
 	lastReq time.Time
 }
 
 func NewClient() *Client {
-	return &Client{http: &http.Client{Timeout: 45 * time.Second}}
+	return &Client{
+		http: &http.Client{Timeout: 45 * time.Second},
+		base: baseURL,
+	}
 }
 
 type LawInfo struct {
@@ -109,7 +112,7 @@ func (c *Client) SearchLaws(ctx context.Context, p SearchParams) (*LawList, erro
 	}
 	q.Set("offset", fmt.Sprintf("%d", p.Offset))
 	q.Set("limit", fmt.Sprintf("%d", p.Limit))
-	raw, err := c.get(ctx, baseURL+"/laws?"+q.Encode())
+	raw, err := c.get(ctx, c.base+"/laws?"+q.Encode())
 	if err != nil {
 		return nil, err
 	}
@@ -123,37 +126,43 @@ func (c *Client) SearchLaws(ctx context.Context, p SearchParams) (*LawList, erro
 	return &out, nil
 }
 
-var eraPrefix = regexp.MustCompile(`^[明大昭平令]`)
+type lawRevisionsResponse struct {
+	LawInfo   LawInfo        `json:"law_info"`
+	Revisions []RevisionInfo `json:"revisions"`
+}
 
-func (c *Client) SearchLawRevisions(ctx context.Context, lawNumOrID string) (*LawList, error) {
-	if eraPrefix.MatchString(lawNumOrID) {
-		return c.SearchLaws(ctx, SearchParams{LawNum: lawNumOrID, Limit: 100})
-	}
-	xmlData, err := c.FetchLawXML(ctx, lawNumOrID)
+// SearchLawRevisions returns every revision e-Gov knows for a law, including
+// past and not-yet-enforced ones. `/laws` only returns the current revision,
+// so this must use the dedicated `/law_revisions/{law_id_or_num}` endpoint.
+func (c *Client) SearchLawRevisions(ctx context.Context, lawIDOrNum string) (*LawList, error) {
+	raw, err := c.get(ctx, c.base+"/law_revisions/"+url.PathEscape(lawIDOrNum))
 	if err != nil {
 		return nil, err
 	}
-	num := regexp.MustCompile(`<LawNum[^>]*>([^<]+)</LawNum>`).FindStringSubmatch(xmlData)
-	title := regexp.MustCompile(`<LawTitle[^>]*>([^<]+)</LawTitle>`).FindStringSubmatch(xmlData)
-	numStr, titleStr := "", ""
-	if len(num) > 1 {
-		numStr = num[1]
+	var resp lawRevisionsResponse
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return nil, err
 	}
-	if len(title) > 1 {
-		titleStr = title[1]
+	return revisionsToList(resp), nil
+}
+
+func revisionsToList(resp lawRevisionsResponse) *LawList {
+	out := &LawList{
+		TotalCount: len(resp.Revisions),
+		Count:      len(resp.Revisions),
+		Laws:       make([]LawListItem, 0, len(resp.Revisions)),
 	}
-	return &LawList{
-		TotalCount: 1,
-		Count:      1,
-		Laws: []LawListItem{{
-			LawInfo:      LawInfo{LawID: lawNumOrID, LawNum: numStr},
-			RevisionInfo: RevisionInfo{LawRevisionID: lawNumOrID, LawTitle: titleStr},
-		}},
-	}, nil
+	for _, rev := range resp.Revisions {
+		out.Laws = append(out.Laws, LawListItem{
+			LawInfo:      resp.LawInfo,
+			RevisionInfo: rev,
+		})
+	}
+	return out
 }
 
 func (c *Client) FetchLawXML(ctx context.Context, idOrRevision string) (string, error) {
-	raw, err := c.get(ctx, baseURL+"/law_data/"+url.PathEscape(idOrRevision)+"?response_format=xml")
+	raw, err := c.get(ctx, c.base+"/law_data/"+url.PathEscape(idOrRevision)+"?response_format=xml")
 	if err != nil {
 		return "", err
 	}

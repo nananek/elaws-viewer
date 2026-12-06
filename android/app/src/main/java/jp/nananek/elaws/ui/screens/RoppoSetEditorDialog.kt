@@ -48,6 +48,7 @@ import jp.nananek.elaws.data.RoppoGroupInput
 import jp.nananek.elaws.data.RoppoItemInput
 import jp.nananek.elaws.data.RoppoSet
 import jp.nananek.elaws.ui.components.ElawsTopAppBar
+import jp.nananek.elaws.ui.components.RevisionBadge
 import jp.nananek.elaws.ui.theme.ElawsAccent
 import jp.nananek.elaws.ui.theme.ElawsAccentSoft
 import jp.nananek.elaws.ui.theme.ElawsBg
@@ -80,24 +81,6 @@ private fun latestRevision(laws: List<DownloadedLaw>, title: String): Downloaded
     return matches.firstOrNull {
         computeRevisionStatus(it.filename, siblings) == RevisionStatus.Current
     } ?: matches.first()
-}
-
-@Composable
-private fun RevisionBadge(status: RevisionStatus) {
-    val (bg, fg) = when (status) {
-        RevisionStatus.Current -> ElawsAccentSoft to ElawsAccent
-        RevisionStatus.Past -> ElawsSurfaceMuted to ElawsMuted
-        RevisionStatus.Future -> androidx.compose.ui.graphics.Color(0xFFFBF1DC) to
-            androidx.compose.ui.graphics.Color(0xFF6B4D13)
-    }
-    Text(
-        status.label,
-        style = MaterialTheme.typography.labelSmall,
-        color = fg,
-        modifier = Modifier
-            .background(bg, RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    )
 }
 
 /**

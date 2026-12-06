@@ -62,3 +62,37 @@ export function computeRevisionStatus(
   }
   return 'current';
 }
+
+/** Map e-Gov's `current_revision_status` to the viewer's revision status. */
+export function revisionStatusFromEgov(
+  status: string | null | undefined,
+): RevisionStatus | null {
+  switch (status) {
+    case 'CurrentEnforced':
+      return 'current';
+    case 'PreviousEnforced':
+      return 'past';
+    case 'UnEnforced':
+      return 'future';
+    case 'Repeal':
+      return 'past';
+    default:
+      return null;
+  }
+}
+
+/** The latest already-enforced revision among the given filenames. */
+export function latestInForceFilename(
+  filenames: ReadonlyArray<string>,
+  today: Date = new Date(),
+): string | null {
+  let best: { filename: string; date: number } | null = null;
+  for (const filename of filenames) {
+    const date = parseEnforcementDate(filename);
+    if (!date || date.getTime() > today.getTime()) continue;
+    if (!best || date.getTime() > best.date) {
+      best = { filename, date: date.getTime() };
+    }
+  }
+  return best?.filename ?? null;
+}

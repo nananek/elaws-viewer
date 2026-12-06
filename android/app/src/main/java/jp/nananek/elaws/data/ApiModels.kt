@@ -320,6 +320,7 @@ data class EgovRevisionInfo(
     val law_title: String,
     val law_revision_id: String,
     val amendment_enforcement_date: String? = null,
+    val current_revision_status: String? = null,
 )
 
 @Serializable
