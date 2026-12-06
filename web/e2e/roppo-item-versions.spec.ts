@@ -168,8 +168,8 @@ test.describe('セット項目の版選択と自動最新', () => {
     const row = main.getByTestId('set-item-revisions').locator('..');
     await expect(main.locator('[data-revision-status="past"]')).toBeVisible();
 
-    // Right-click = long-press path; the version picker opens.
-    await row.getByText('民法').click({ button: 'right' });
+    // Long-press / right-click path; the version picker opens.
+    await row.dispatchEvent('contextmenu');
     const modal = page.getByTestId('law-revisions-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByTestId('law-revision-auto')).toContainText('自動最新');
