@@ -112,6 +112,26 @@ curl -sS http://localhost:3000/api/v1/laws \
 API の詳細は [docs/api/openapi.yaml](docs/api/openapi.yaml) と
 [docs/api/android.md](docs/api/android.md) を参照してください。
 
+## MCP
+
+`/mcp` に MCP (Model Context Protocol) の Streamable HTTP エンドポイントを用意しています。
+`Authorization: Bearer <token>` で認証します。トークンは Web の「設定」→
+「API トークン / MCP」で作成・削除できます。生のトークンは作成時に一度だけ表示されます。
+
+```json
+POST /mcp
+Content-Type: application/json
+Authorization: Bearer elaws_pat_...
+
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"example","version":"1"}}}
+```
+
+利用できるツールは、法令一覧・法令名検索・改正履歴・法令取得・本文取得
+（アンカー指定可）・法令内検索・横断検索、ハイライト / ブックマーク / タグの
+参照と更新、フォルダ・六法セット・タブ一覧です。POST の JSON-RPC 応答は
+`application/json` で返し、通知のみの POST は `202 Accepted` を返します。
+GET による SSE ストリームは提供していません（`405`）。
+
 ## デプロイ
 
 GitHub Actions で `ghcr.io/nananek/elaws-viewer` のイメージをビルドします。

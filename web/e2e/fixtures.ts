@@ -287,6 +287,49 @@ export async function installApiMocks(
     r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ ok: true }) }),
   );
 
+  // /api/tokens — API token management on the Settings page.
+  const mockTokens: Array<{
+    id: string; name: string; prefix: string;
+    createdAt: string; lastUsedAt: string | null; expiresAt: string | null;
+  }> = [];
+  let tokenCounter = 0;
+  await page.route('**/api/tokens**', (r) => {
+    const req = r.request();
+    const url = new URL(req.url());
+    if (req.method() === 'GET' && url.pathname === '/api/tokens') {
+      return r.fulfill({
+        status: 200, headers: apiHeaders,
+        body: JSON.stringify({ count: mockTokens.length, tokens: mockTokens }),
+      });
+    }
+    if (req.method() === 'POST' && url.pathname === '/api/tokens') {
+      const body = req.postDataJSON() as { name?: string; expiresInDays?: number };
+      tokenCounter += 1;
+      const id = `token-${tokenCounter}`;
+      const now = new Date().toISOString();
+      const expiresAt = body.expiresInDays
+        ? new Date(Date.now() + body.expiresInDays * 86_400_000).toISOString()
+        : null;
+      const apiToken = {
+        id, name: String(body.name ?? ''), prefix: 'elaws_pat_test',
+        createdAt: now, lastUsedAt: null, expiresAt,
+      };
+      mockTokens.unshift(apiToken);
+      return r.fulfill({
+        status: 201, headers: apiHeaders,
+        body: JSON.stringify({ token: 'elaws_pat_test_raw_token', apiToken }),
+      });
+    }
+    const deleteMatch = url.pathname.match(/\/api\/tokens\/([^/]+)$/);
+    if (req.method() === 'DELETE' && deleteMatch) {
+      const id = decodeURIComponent(deleteMatch[1]!);
+      const idx = mockTokens.findIndex((t) => t.id === id);
+      if (idx >= 0) mockTokens.splice(idx, 1);
+      return r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ deleted: true }) });
+    }
+    return r.fulfill({ status: 404, headers: apiHeaders, body: JSON.stringify({ error: 'not found' }) });
+  });
+
   // GET /api/laws -> list (empty is fine; we navigate directly to /law/:id)
   await page.route('**/api/laws', (r) =>
     r.fulfill({ status: 200, headers: apiHeaders, body: JSON.stringify({ count: 0, laws: [] }) }),

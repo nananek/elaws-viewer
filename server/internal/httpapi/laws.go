@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -9,6 +10,8 @@ import (
 	"github.com/nananek/elaws-viewer/server/internal/model"
 	"github.com/nananek/elaws-viewer/server/internal/store"
 )
+
+var errLawNotDownloaded = errors.New("not downloaded")
 
 func (s *Server) handleListLaws(w http.ResponseWriter, r *http.Request) {
 	laws, err := s.store.ListDownloadedLaws()
@@ -120,36 +123,46 @@ type lawBodyResponse struct {
 
 func (s *Server) handleLawBody(w http.ResponseWriter, r *http.Request) {
 	lawID := r.PathValue("lawId")
-	body, err := s.store.LoadLawBody(lawID, egov.ParserVersion)
+	body, err := s.loadLawBody(lawID)
+	if errors.Is(err, errLawNotDownloaded) {
+		writeError(w, http.StatusNotFound, "not_downloaded", "not downloaded")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "store_error", err.Error())
 		return
 	}
-	if body == nil {
-		xmlData, err := s.store.LoadLawXML(lawID)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "store_error", err.Error())
-			return
-		}
-		if len(xmlData) == 0 {
-			writeError(w, http.StatusNotFound, "not_downloaded", "not downloaded")
-			return
-		}
-		body, err = egov.ParseLawXML(string(xmlData))
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "parse_error", err.Error())
-			return
-		}
-		if err := s.store.StoreLawBody(lawID, body, egov.ParserVersion); err != nil {
-			writeError(w, http.StatusInternalServerError, "store_error", err.Error())
-			return
-		}
-		if err := s.store.ReindexLaw(lawID, body); err != nil {
-			writeError(w, http.StatusInternalServerError, "store_error", err.Error())
-			return
-		}
-	}
 	writeJSON(w, http.StatusOK, lawBodyResponse{LawBody: body, NodeCount: len(body.Nodes)})
+}
+
+// loadLawBody returns the cached parsed body, re-parsing from stored XML when
+// the cache is missing or was produced by an older parser.
+func (s *Server) loadLawBody(lawID string) (*model.LawBody, error) {
+	body, err := s.store.LoadLawBody(lawID, egov.ParserVersion)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		return body, nil
+	}
+	xmlData, err := s.store.LoadLawXML(lawID)
+	if err != nil {
+		return nil, err
+	}
+	if len(xmlData) == 0 {
+		return nil, errLawNotDownloaded
+	}
+	body, err = egov.ParseLawXML(string(xmlData))
+	if err != nil {
+		return nil, err
+	}
+	if err := s.store.StoreLawBody(lawID, body, egov.ParserVersion); err != nil {
+		return nil, err
+	}
+	if err := s.store.ReindexLaw(lawID, body); err != nil {
+		return nil, err
+	}
+	return body, nil
 }
 
 func (s *Server) handleLawMeta(w http.ResponseWriter, r *http.Request) {

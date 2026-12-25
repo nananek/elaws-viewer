@@ -1,6 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../state/auth.js';
 import { Icon } from '../components/Icon.js';
+import {
+  createApiToken,
+  deleteApiToken,
+  fetchApiTokens,
+  type ApiToken,
+} from '../api/tokens.js';
 
 interface CountBucket {
   created?: number;
@@ -40,6 +46,13 @@ function formatRow(bucket: CountBucket | { updated: number }): string {
   return `新規 ${bucket.created ?? 0} / 更新 ${bucket.updated} / スキップ ${bucket.skipped ?? 0}`;
 }
 
+function formatDateTime(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 export function SettingsPage() {
   const username = useAuth((s) => s.username);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -47,6 +60,92 @@ export function SettingsPage() {
   const [stats, setStats] = useState<MergeStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [tokens, setTokens] = useState<ApiToken[]>([]);
+  const [loadingTokens, setLoadingTokens] = useState(true);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [tokenName, setTokenName] = useState('');
+  const [tokenExpiryDays, setTokenExpiryDays] = useState('');
+  const [creatingToken, setCreatingToken] = useState(false);
+  const [newToken, setNewToken] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const mcpUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/mcp` : '/mcp';
+
+  async function loadTokens() {
+    try {
+      const data = await fetchApiTokens();
+      setTokens(data.tokens);
+      setTokenError(null);
+    } catch (e) {
+      setTokenError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingTokens(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadTokens();
+  }, []);
+
+  async function handleCreateToken(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const name = tokenName.trim();
+    if (!name || creatingToken) return;
+    setTokenError(null);
+    setNewToken(null);
+    setCopied(false);
+    let expiresInDays: number | undefined;
+    if (tokenExpiryDays.trim() !== '') {
+      const days = Number(tokenExpiryDays);
+      if (!Number.isFinite(days) || days < 1 || days > 3650) {
+        setTokenError('有効期限は 1〜3650 日の整数で指定してください');
+        return;
+      }
+      expiresInDays = Math.floor(days);
+    }
+    setCreatingToken(true);
+    try {
+      const res = await createApiToken({ name, expiresInDays });
+      setNewToken(res.token);
+      setTokenName('');
+      setTokenExpiryDays('');
+      await loadTokens();
+    } catch (e) {
+      setTokenError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCreatingToken(false);
+    }
+  }
+
+  async function handleDeleteToken(token: ApiToken) {
+    if (
+      !window.confirm(
+        `トークン「${token.name}」を削除しますか？このトークンを使っているクライアントは接続できなくなります。`,
+      )
+    ) {
+      return;
+    }
+    setTokenError(null);
+    try {
+      await deleteApiToken(token.id);
+      await loadTokens();
+    } catch (e) {
+      setTokenError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function copyNewToken() {
+    if (!newToken) return;
+    try {
+      await navigator.clipboard.writeText(newToken);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setTokenError('クリップボードにコピーできませんでした');
+    }
+  }
 
   async function logout() {
     await useAuth.getState().logout();
@@ -95,6 +194,134 @@ export function SettingsPage() {
             <Icon name="logout" size={18} />
             ログアウト
           </button>
+        </div>
+      </section>
+
+      <section className="card p-5" data-testid="api-tokens-section">
+        <h2 className="text-lg font-semibold text-ink">API トークン / MCP</h2>
+        <p className="mt-1 text-base text-muted">
+          MCP クライアントなどから Bearer 認証で接続するためのトークンを管理します。
+          トークンは作成時に一度だけ表示されます。
+        </p>
+        <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
+          <dt className="text-muted">MCP エンドポイント</dt>
+          <dd className="break-all text-ink">
+            <code className="font-mono">{mcpUrl}</code>
+          </dd>
+          <dt className="text-muted">認証ヘッダ</dt>
+          <dd className="text-ink">
+            <code className="font-mono">Authorization: Bearer &lt;token&gt;</code>
+          </dd>
+        </dl>
+
+        <form onSubmit={handleCreateToken} className="mt-5 space-y-3" noValidate>
+          <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
+            <div>
+              <label htmlFor="api-token-name" className="mb-1 block text-sm font-medium text-ink">
+                トークン名
+              </label>
+              <input
+                id="api-token-name"
+                type="text"
+                className="input"
+                placeholder="例: Claude Desktop"
+                maxLength={100}
+                value={tokenName}
+                onChange={(e) => setTokenName(e.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="api-token-expiry" className="mb-1 block text-sm font-medium text-ink">
+                有効期限（日）
+              </label>
+              <input
+                id="api-token-expiry"
+                type="number"
+                min={1}
+                max={3650}
+                className="input"
+                placeholder="無期限"
+                value={tokenExpiryDays}
+                onChange={(e) => setTokenExpiryDays(e.target.value)}
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={!tokenName.trim() || creatingToken}
+          >
+            {creatingToken ? '作成中…' : 'トークンを作成'}
+          </button>
+        </form>
+
+        {newToken && (
+          <div
+            className="mt-4 rounded-md border border-[#b9cdc4] bg-accent-soft p-3"
+            role="status"
+            data-testid="new-api-token"
+          >
+            <p className="text-sm font-semibold text-ink">
+              このトークンは一度だけ表示されます。安全な場所に保管してください。
+            </p>
+            <code className="mt-2 block break-all rounded bg-surface px-2 py-1.5 font-mono text-sm text-ink">
+              {newToken}
+            </code>
+            <button
+              type="button"
+              onClick={() => void copyNewToken()}
+              className="btn btn-secondary btn-sm mt-2"
+            >
+              {copied ? 'コピーしました' : 'コピー'}
+            </button>
+          </div>
+        )}
+
+        {tokenError && (
+          <div
+            className="mt-3 rounded-md border border-[#e3bdb8] bg-danger-soft px-3 py-2 text-sm text-danger"
+            role="alert"
+          >
+            {tokenError}
+          </div>
+        )}
+
+        <div className="mt-5">
+          <h3 className="text-base font-semibold text-ink">登録済みのトークン</h3>
+          {loadingTokens ? (
+            <p className="mt-2 text-sm text-muted">読み込み中…</p>
+          ) : tokens.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">まだトークンはありません。</p>
+          ) : (
+            <ul className="mt-2 space-y-2" data-testid="api-token-list">
+              {tokens.map((token) => (
+                <li
+                  key={token.id}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border px-3 py-2"
+                  data-testid={`api-token-${token.id}`}
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink">{token.name}</p>
+                    <p className="mt-0.5 text-sm text-muted">
+                      <code className="font-mono">{token.prefix}…</code>
+                      <span> ・ 作成 {formatDateTime(token.createdAt)}</span>
+                      <span> ・ 最終使用 {formatDateTime(token.lastUsedAt)}</span>
+                      <span> ・ 有効期限 {token.expiresAt ? formatDateTime(token.expiresAt) : '無期限'}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteToken(token)}
+                    className="btn btn-danger btn-sm"
+                    aria-label={`トークン ${token.name} を削除`}
+                  >
+                    <Icon name="trash" size={16} />
+                    削除
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 

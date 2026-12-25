@@ -11,11 +11,16 @@ import (
 
 const SessionCookie = "elaws_session"
 
+type APIKeyValidator interface {
+	ValidateAPIToken(raw string) (bool, error)
+}
+
 type Service struct {
 	Username     string
 	PasswordHash string
 	Tokens       *TokenManager
 	Disabled     bool
+	APIKeys      APIKeyValidator
 	limiter      *loginLimiter
 }
 
@@ -27,6 +32,28 @@ func NewService(username, passwordHash string, tokens *TokenManager, disabled bo
 		Disabled:     disabled,
 		limiter:      newLoginLimiter(5, 5*time.Minute),
 	}
+}
+
+// SetAPIKeys enables long-lived API token validation for Bearer requests.
+func (s *Service) SetAPIKeys(v APIKeyValidator) { s.APIKeys = v }
+
+// ValidateBearerToken validates either a compact session token or a stored
+// long-lived API token (recognized by its prefix).
+func (s *Service) ValidateBearerToken(token string) (string, error) {
+	if s.Disabled {
+		return "dev", nil
+	}
+	if s.APIKeys != nil && strings.HasPrefix(token, "elaws_pat_") {
+		ok, err := s.APIKeys.ValidateAPIToken(token)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "", ErrInvalidToken
+		}
+		return s.Username, nil
+	}
+	return s.Tokens.Validate(token)
 }
 
 // CheckCredentials compares both values in constant time. The username compare
@@ -53,7 +80,7 @@ func (s *Service) Principal(r *http.Request, allowQueryToken bool) (string, erro
 	if h := r.Header.Get("Authorization"); h != "" {
 		scheme, token, ok := strings.Cut(h, " ")
 		if ok && strings.EqualFold(scheme, "Bearer") && token != "" {
-			return s.Tokens.Validate(token)
+			return s.ValidateBearerToken(strings.TrimSpace(token))
 		}
 	}
 	if c, err := r.Cookie(SessionCookie); err == nil && c.Value != "" {
@@ -61,7 +88,7 @@ func (s *Service) Principal(r *http.Request, allowQueryToken bool) (string, erro
 	}
 	if allowQueryToken {
 		if token := r.URL.Query().Get("token"); token != "" {
-			return s.Tokens.Validate(token)
+			return s.ValidateBearerToken(token)
 		}
 	}
 	return "", ErrInvalidToken

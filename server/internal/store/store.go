@@ -299,6 +299,24 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+
+	// Long-lived API tokens used by MCP clients and other Bearer-authenticated
+	// integrations. Only the SHA-256 hash is stored; the plaintext is shown
+	// once on creation.
+	if _, err := s.db.Exec(`
+		CREATE TABLE IF NOT EXISTS api_tokens (
+			id TEXT PRIMARY KEY,
+			name TEXT NOT NULL,
+			token_hash TEXT NOT NULL UNIQUE,
+			token_prefix TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			last_used_at TEXT,
+			expires_at TEXT
+		);
+		CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash);
+	`); err != nil {
+		return err
+	}
 	return nil
 }
 

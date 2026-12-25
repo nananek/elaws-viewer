@@ -120,6 +120,74 @@ paths:
                 type: object
                 properties:
                   ok: { type: boolean }
+  /tokens:
+    get:
+      tags: [auth]
+      summary: List long-lived API tokens
+      description: |
+        MCP クライアントや外部ツール用の長期トークン一覧です。生のトークンや
+        ハッシュは返しません。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  tokens:
+                    type: array
+                    items: { $ref: "#/components/schemas/APIToken" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [auth]
+      summary: Create an API token
+      description: |
+        トークンを発行します。平文はこのレスポンスでのみ返され、サーバーには
+        SHA-256 ハッシュだけを保存します。以降は `Authorization: Bearer <token>`
+        で API と `/mcp` にアクセスできます。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100 }
+                expiresInDays: { type: integer, minimum: 1, maximum: 3650 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  apiToken: { $ref: "#/components/schemas/APIToken" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /tokens/{id}:
+    delete:
+      tags: [auth]
+      summary: Delete (revoke) an API token
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted: { type: boolean }
+        "404": { $ref: "#/components/responses/NotFound" }
   /laws:
     get:
       tags: [laws]
@@ -762,6 +830,15 @@ components:
       properties:
         error: { type: string }
         code: { type: string }
+    APIToken:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        prefix: { type: string }
+        createdAt: { type: string }
+        lastUsedAt: { type: [string, "null"] }
+        expiresAt: { type: [string, "null"] }
     DownloadedLaw:
       type: object
       properties:
