@@ -47,6 +47,7 @@ func (s *Server) Handler() http.Handler {
 	root.Handle("/api", api)
 	root.Handle("/api/v1/", api)
 	root.Handle("/api/v1", api)
+	root.Handle("/mcp", s.requireMCPAuth(http.HandlerFunc(s.handleMCP)))
 	root.HandleFunc("/", s.serveStatic)
 
 	return s.withCommon(withGzip(root))
@@ -98,7 +99,7 @@ func (s *Server) applyCORS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", origin)
 	w.Header().Set("Access-Control-Allow-Credentials", "true")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Client-Id, X-Request-Id")
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Client-Id, X-Request-Id, MCP-Protocol-Version, Mcp-Session-Id")
 	w.Header().Set("Access-Control-Expose-Headers", "X-App-Version, X-API-Version, X-Request-Id")
 	w.Header().Add("Vary", "Origin")
 }
@@ -132,6 +133,10 @@ func (s *Server) registerProtected(mux *http.ServeMux, prefix string) {
 	}
 	add(http.MethodGet, "/auth/me", s.handleMe)
 	add(http.MethodPost, "/auth/logout", s.handleLogout)
+
+	add(http.MethodGet, "/tokens", s.handleListAPITokens)
+	add(http.MethodPost, "/tokens", s.handleCreateAPIToken)
+	add(http.MethodDelete, "/tokens/{id}", s.handleDeleteAPIToken)
 
 	add(http.MethodGet, "/laws", s.handleListLaws)
 	add(http.MethodGet, "/laws/search", s.handleSearchLaws)

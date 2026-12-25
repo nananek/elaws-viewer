@@ -38,6 +38,7 @@ func newTestServer(t *testing.T, disabled bool) (*httptest.Server, *store.Store)
 	}
 	tokens := auth.NewTokenManager(cfg.SessionSecret, cfg.PasswordHash, cfg.TokenTTL)
 	svc := auth.NewService(cfg.Username, cfg.PasswordHash, tokens, cfg.AuthDisabled)
+	svc.SetAPIKeys(st)
 	srv := New(cfg, st, egov.NewClient(), svc, events.NewBus(), backup.New(st, dir, 14), log.New(io.Discard, "", 0))
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() { ts.Close(); _ = st.Close() })

@@ -54,6 +54,7 @@ func main() {
 
 	tokens := auth.NewTokenManager(cfg.SessionSecret, cfg.PasswordHash, cfg.TokenTTL)
 	svc := auth.NewService(cfg.Username, cfg.PasswordHash, tokens, cfg.AuthDisabled)
+	svc.SetAPIKeys(st)
 	bus := events.NewBus()
 	bm := backup.New(st, cfg.DataDir, cfg.BackupKeepDays)
 	srv := httpapi.New(cfg, st, egov.NewClient(), svc, bus, bm, logger)
