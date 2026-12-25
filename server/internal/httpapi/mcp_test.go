@@ -124,9 +124,11 @@ func TestAPITokenManagementAndMCPAuth(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("mcp initialize: %d %s", res.StatusCode, body)
 	}
+	// initialize advertises read-only MCP tools.
 	var initResp struct {
 		Result struct {
 			ProtocolVersion string `json:"protocolVersion"`
+			Instructions    string `json:"instructions"`
 			ServerInfo      struct {
 				Name string `json:"name"`
 			} `json:"serverInfo"`
@@ -138,6 +140,9 @@ func TestAPITokenManagementAndMCPAuth(t *testing.T) {
 	if initResp.Result.ProtocolVersion != "2025-03-26" || initResp.Result.ServerInfo.Name != "elaws-viewer" {
 		t.Fatalf("unexpected initialize result: %s", body)
 	}
+	if !strings.Contains(initResp.Result.Instructions, "参照を行う") || strings.Contains(initResp.Result.Instructions, "参照/更新") {
+		t.Fatalf("unexpected initialize instructions: %s", body)
+	}
 
 	// Notifications are acknowledged with 202 and no body.
 	res, body = postJSON(t, ts.URL+"/mcp", created.Token, map[string]any{
@@ -147,15 +152,81 @@ func TestAPITokenManagementAndMCPAuth(t *testing.T) {
 		t.Fatalf("notification: status=%d body=%q", res.StatusCode, body)
 	}
 
-	// tools/list advertises the law and annotation tools.
+	// tools/list advertises only read/law-fetch tools; write tools are hidden.
 	res, body = postJSON(t, ts.URL+"/mcp", created.Token, map[string]any{
 		"jsonrpc": "2.0", "id": 2, "method": "tools/list",
 	})
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("tools/list: %d", res.StatusCode)
 	}
-	if !strings.Contains(string(body), `"list_laws"`) || !strings.Contains(string(body), `"get_law"`) {
-		t.Fatalf("tools/list missing expected tools: %s", body)
+	var listResp struct {
+		Result struct {
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(body, &listResp); err != nil {
+		t.Fatal(err)
+	}
+	gotTools := make(map[string]bool, len(listResp.Result.Tools))
+	for _, tool := range listResp.Result.Tools {
+		gotTools[tool.Name] = true
+	}
+	retainedTools := []string{
+		"list_laws", "search_laws", "list_law_revisions", "download_law", "get_law",
+		"search_in_law", "search_global", "list_selections", "list_bookmarks", "list_tags",
+		"list_folders", "list_roppo_sets", "list_tabs",
+	}
+	for _, name := range retainedTools {
+		if !gotTools[name] {
+			t.Fatalf("tools/list missing retained tool %q: %s", name, body)
+		}
+	}
+	removedTools := []string{
+		"create_selection", "delete_selection", "create_bookmark", "delete_bookmark",
+		"apply_tag", "remove_tag", "rename_tag",
+	}
+	for _, name := range removedTools {
+		if gotTools[name] {
+			t.Fatalf("tools/list advertises removed write tool %q: %s", name, body)
+		}
+	}
+	if len(gotTools) != len(retainedTools) {
+		t.Fatalf("tools/list returned unexpected tools: %s", body)
+	}
+
+	// Removed write tools are rejected as unknown tools.
+	for i, name := range removedTools {
+		res, body = postJSON(t, ts.URL+"/mcp", created.Token, map[string]any{
+			"jsonrpc": "2.0", "id": 300 + i, "method": "tools/call",
+			"params": map[string]any{"name": name, "arguments": map[string]any{}},
+		})
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("tools/call %s: %d %s", name, res.StatusCode, body)
+		}
+		var callResp struct {
+			Error *struct {
+				Code    int    `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(body, &callResp); err != nil {
+			t.Fatal(err)
+		}
+		if callResp.Error == nil || callResp.Error.Message != "Unknown tool" {
+			t.Fatalf("tools/call %s should be Unknown tool: %s", name, body)
+		}
+	}
+
+	// download_law remains callable (no network needed for argument validation).
+	res, body = postJSON(t, ts.URL+"/mcp", created.Token, map[string]any{
+		"jsonrpc": "2.0", "id": 350, "method": "tools/call",
+		"params": map[string]any{"name": "download_law", "arguments": map[string]any{}},
+	})
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "lawId は必須です") ||
+		strings.Contains(string(body), "Unknown tool") {
+		t.Fatalf("tools/call download_law: %d %s", res.StatusCode, body)
 	}
 
 	// Seed a law and exercise tools/call end to end.
@@ -195,18 +266,14 @@ func TestAPITokenManagementAndMCPAuth(t *testing.T) {
 		t.Fatalf("get_law result missing text: %s", body)
 	}
 
-	res, body = postJSON(t, ts.URL+"/mcp", created.Token, map[string]any{
-		"jsonrpc": "2.0", "id": 4, "method": "tools/call",
-		"params": map[string]any{"name": "create_selection", "arguments": map[string]any{
-			"lawNo": lawBody.LawNum, "style": 0, "row": 3, "startIndexInRow": 0,
-			"startAnchor": "条1/項1/文1", "endAnchor": "条1/項1/文1",
-			"startString": "善管注意義務", "startStringOccurrenceIndex": 0,
-		}},
-	})
-	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "uuid") {
-		t.Fatalf("tools/call create_selection: %d %s", res.StatusCode, body)
+	// list_selections remains readable; seed one case through the store.
+	if _, err := st.CreateSelection(store.SelectionInput{
+		LawNo: lawBody.LawNum, Style: 0, Row: 3,
+		StartAnchor: "条1/項1/文1", EndAnchor: "条1/項1/文1",
+		StartString: "善管注意義務", StartStringOccurrenceIndex: 0,
+	}); err != nil {
+		t.Fatal(err)
 	}
-
 	res, body = postJSON(t, ts.URL+"/mcp", created.Token, map[string]any{
 		"jsonrpc": "2.0", "id": 5, "method": "tools/call",
 		"params": map[string]any{"name": "list_selections", "arguments": map[string]any{"lawId": "LAW1"}},

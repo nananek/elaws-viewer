@@ -205,7 +205,7 @@ func (s *Server) processMCPRequest(ctx context.Context, req mcpRequest) (mcpResp
 				"name":    "elaws-viewer",
 				"version": s.cfg.AppVersion,
 			},
-			"instructions": "e-Gov 法令本文の閲覧・検索と、ハイライト・ブックマーク・タグの参照/更新を行う personal law viewer の MCP サーバーです。法令は lawId（例: 129AC0000000089_20260401_506AC0000000033）で指定します。未取得の法令は search_laws で lawId を調べ、download_law で取得できます。",
+			"instructions": "e-Gov 法令本文の閲覧・検索と、ハイライト・ブックマーク・タグの参照を行う personal law viewer の MCP サーバーです。法令は lawId（例: 129AC0000000089_20260401_506AC0000000033）で指定します。未取得の法令は search_laws で lawId を調べ、download_law で取得できます。",
 		}, nil)
 
 	case "ping":
@@ -400,35 +400,6 @@ func (s *Server) mcpToolDefs() []mcpToolDef {
 		},
 		{
 			Tool: mcpTool{
-				Name:        "create_selection",
-				Description: "法令のハイライト・下線を作成します。style は 0=黄,1=緑,2=青,3=赤,4=紫,11=橙,104=グレー（暗記隠し）、5〜10,12=下線です。",
-				InputSchema: objSchema(map[string]any{
-					"lawNo":                      strProp("法令番号（例: 明治二十九年法律第八十九号）"),
-					"style":                      intProp("スタイル番号", 0, 104),
-					"row":                        intProp("行番号（既定 0）", 0, 1_000_000),
-					"startIndexInRow":            intProp("行内の開始文字オフセット（既定 0）", 0, 1_000_000),
-					"startAnchor":                strProp("開始アンカー（例: 条400/項1/文1）"),
-					"endAnchor":                  strProp("終了アンカー"),
-					"startString":                strProp("開始テキスト（範囲選択時は選択全文）"),
-					"startStringOccurrenceIndex": intProp("同一文字列の出現番号（既定 0）", 0, 1_000_000),
-					"endString":                  strProp("任意: 終了テキスト"),
-					"notes":                      strProp("任意: メモ"),
-				}, "lawNo", "style", "startAnchor", "endAnchor", "startString"),
-			},
-			Run: s.toolCreateSelection,
-		},
-		{
-			Tool: mcpTool{
-				Name:        "delete_selection",
-				Description: "ハイライト・下線を削除します。",
-				InputSchema: objSchema(map[string]any{
-					"uuid": strProp("Selection の UUID"),
-				}, "uuid"),
-			},
-			Run: s.toolDeleteSelection,
-		},
-		{
-			Tool: mcpTool{
 				Name:        "list_bookmarks",
 				Description: "ブックマーク一覧を返します。lawNo を指定するとその法令のみに絞ります。",
 				InputSchema: objSchema(map[string]any{
@@ -439,32 +410,6 @@ func (s *Server) mcpToolDefs() []mcpToolDef {
 		},
 		{
 			Tool: mcpTool{
-				Name:        "create_bookmark",
-				Description: "ブックマークを作成します。",
-				InputSchema: objSchema(map[string]any{
-					"lawNo":    strProp("法令番号"),
-					"anchor":   strProp("アンカー（例: 条400/項1/文1）"),
-					"title":    strProp("タイトル"),
-					"filepath": strProp("任意: フォルダのパス（既定 /）"),
-					"row":      intProp("任意: 行番号", 0, 1_000_000),
-					"notes":    strProp("任意: メモ"),
-					"order":    intProp("任意: 並び順", 0, 1_000_000),
-				}, "lawNo", "anchor", "title"),
-			},
-			Run: s.toolCreateBookmark,
-		},
-		{
-			Tool: mcpTool{
-				Name:        "delete_bookmark",
-				Description: "ブックマークを削除します。",
-				InputSchema: objSchema(map[string]any{
-					"uuid": strProp("ブックマークの UUID"),
-				}, "uuid"),
-			},
-			Run: s.toolDeleteBookmark,
-		},
-		{
-			Tool: mcpTool{
 				Name:        "list_tags",
 				Description: "タグ定義一覧を返します。lawNo を指定するとその法令に付与されたタグも返します。",
 				InputSchema: objSchema(map[string]any{
@@ -472,39 +417,6 @@ func (s *Server) mcpToolDefs() []mcpToolDef {
 				}),
 			},
 			Run: s.toolListTags,
-		},
-		{
-			Tool: mcpTool{
-				Name:        "apply_tag",
-				Description: "法令のアンカーにタグを付与します。",
-				InputSchema: objSchema(map[string]any{
-					"lawNo":     strProp("法令番号"),
-					"anchor":    strProp("アンカー"),
-					"tagNumber": intProp("タグ番号（0〜7）", 0, 7),
-				}, "lawNo", "anchor", "tagNumber"),
-			},
-			Run: s.toolApplyTag,
-		},
-		{
-			Tool: mcpTool{
-				Name:        "remove_tag",
-				Description: "付与済みタグを削除します。",
-				InputSchema: objSchema(map[string]any{
-					"uuid": strProp("タグ付与の UUID"),
-				}, "uuid"),
-			},
-			Run: s.toolRemoveTag,
-		},
-		{
-			Tool: mcpTool{
-				Name:        "rename_tag",
-				Description: "タグ定義（スロット）の名前を変更します。",
-				InputSchema: objSchema(map[string]any{
-					"tagNumber": intProp("タグ番号（0〜7）", 0, 7),
-					"title":     strProp("新しいタグ名"),
-				}, "tagNumber", "title"),
-			},
-			Run: s.toolRenameTag,
 		},
 		{
 			Tool: mcpTool{
@@ -872,69 +784,6 @@ func (s *Server) toolListSelections(_ context.Context, raw json.RawMessage) (str
 	return mcpToolJSON(map[string]any{"lawNum": lawNo, "count": len(items), "selections": items})
 }
 
-func (s *Server) toolCreateSelection(_ context.Context, raw json.RawMessage) (string, bool) {
-	var req struct {
-		LawNo                      *string `json:"lawNo"`
-		Style                      *int    `json:"style"`
-		Row                        *int    `json:"row"`
-		StartIndexInRow            *int    `json:"startIndexInRow"`
-		StartAnchor                *string `json:"startAnchor"`
-		EndAnchor                  *string `json:"endAnchor"`
-		StartString                *string `json:"startString"`
-		StartStringOccurrenceIndex *int    `json:"startStringOccurrenceIndex"`
-		EndString                  *string `json:"endString"`
-		Notes                      *string `json:"notes"`
-	}
-	if err := decodeMCPArgs(raw, &req); err != nil {
-		return mcpToolError(err)
-	}
-	if req.LawNo == nil || *req.LawNo == "" || req.Style == nil || req.StartAnchor == nil ||
-		req.EndAnchor == nil || req.StartString == nil {
-		return "lawNo, style, startAnchor, endAnchor, startString は必須です", true
-	}
-	in := store.SelectionInput{
-		LawNo: *req.LawNo, Style: *req.Style,
-		StartAnchor: *req.StartAnchor, EndAnchor: *req.EndAnchor, StartString: *req.StartString,
-		EndString: req.EndString, Notes: req.Notes,
-	}
-	if req.Row != nil {
-		in.Row = *req.Row
-	}
-	if req.StartIndexInRow != nil {
-		in.StartIndexInRow = *req.StartIndexInRow
-	}
-	if req.StartStringOccurrenceIndex != nil {
-		in.StartStringOccurrenceIndex = *req.StartStringOccurrenceIndex
-	}
-	uuid, err := s.store.CreateSelection(in)
-	if err != nil {
-		return mcpToolError(err)
-	}
-	s.publish("selections", &in.LawNo, nil)
-	return mcpToolJSON(map[string]any{"uuid": uuid})
-}
-
-func (s *Server) toolDeleteSelection(_ context.Context, raw json.RawMessage) (string, bool) {
-	var args struct {
-		UUID string `json:"uuid"`
-	}
-	if err := decodeMCPArgs(raw, &args); err != nil {
-		return mcpToolError(err)
-	}
-	if args.UUID == "" {
-		return "uuid は必須です", true
-	}
-	ok, err := s.store.SoftDeleteSelection(args.UUID)
-	if err != nil {
-		return mcpToolError(err)
-	}
-	if !ok {
-		return "指定されたハイライトが見つかりません", true
-	}
-	s.publish("selections", nil, nil)
-	return mcpToolJSON(map[string]any{"uuid": args.UUID, "deleted": true})
-}
-
 func (s *Server) toolListBookmarks(_ context.Context, raw json.RawMessage) (string, bool) {
 	var args struct {
 		LawNo string `json:"lawNo"`
@@ -957,61 +806,6 @@ func (s *Server) toolListBookmarks(_ context.Context, raw json.RawMessage) (stri
 	return mcpToolJSON(map[string]any{"count": len(items), "bookmarks": items})
 }
 
-func (s *Server) toolCreateBookmark(_ context.Context, raw json.RawMessage) (string, bool) {
-	var req struct {
-		LawNo    *string `json:"lawNo"`
-		Filepath *string `json:"filepath"`
-		Anchor   *string `json:"anchor"`
-		Row      *int    `json:"row"`
-		Title    *string `json:"title"`
-		Notes    *string `json:"notes"`
-		Order    *int    `json:"order"`
-	}
-	if err := decodeMCPArgs(raw, &req); err != nil {
-		return mcpToolError(err)
-	}
-	if req.LawNo == nil || *req.LawNo == "" || req.Anchor == nil || req.Title == nil {
-		return "lawNo, anchor, title は必須です", true
-	}
-	in := store.BookmarkInput{LawNo: *req.LawNo, Anchor: *req.Anchor, Title: *req.Title, Notes: req.Notes}
-	if req.Filepath != nil {
-		in.Filepath = *req.Filepath
-	}
-	if req.Row != nil {
-		in.Row = *req.Row
-	}
-	if req.Order != nil {
-		in.Order = *req.Order
-	}
-	uuid, err := s.store.CreateBookmark(in)
-	if err != nil {
-		return mcpToolError(err)
-	}
-	s.publish("bookmarks", nil, nil)
-	return mcpToolJSON(map[string]any{"uuid": uuid})
-}
-
-func (s *Server) toolDeleteBookmark(_ context.Context, raw json.RawMessage) (string, bool) {
-	var args struct {
-		UUID string `json:"uuid"`
-	}
-	if err := decodeMCPArgs(raw, &args); err != nil {
-		return mcpToolError(err)
-	}
-	if args.UUID == "" {
-		return "uuid は必須です", true
-	}
-	ok, err := s.store.SoftDeleteBookmark(args.UUID)
-	if err != nil {
-		return mcpToolError(err)
-	}
-	if !ok {
-		return "指定されたブックマークが見つかりません", true
-	}
-	s.publish("bookmarks", nil, nil)
-	return mcpToolJSON(map[string]any{"uuid": args.UUID, "deleted": true})
-}
-
 func (s *Server) toolListTags(_ context.Context, raw json.RawMessage) (string, bool) {
 	var args struct {
 		LawNo string `json:"lawNo"`
@@ -1032,72 +826,6 @@ func (s *Server) toolListTags(_ context.Context, raw json.RawMessage) (string, b
 		result["tags"] = tags
 	}
 	return mcpToolJSON(result)
-}
-
-func (s *Server) toolApplyTag(_ context.Context, raw json.RawMessage) (string, bool) {
-	var req struct {
-		LawNo     *string `json:"lawNo"`
-		Anchor    *string `json:"anchor"`
-		TagNumber *int    `json:"tagNumber"`
-	}
-	if err := decodeMCPArgs(raw, &req); err != nil {
-		return mcpToolError(err)
-	}
-	if req.LawNo == nil || *req.LawNo == "" || req.Anchor == nil || *req.Anchor == "" || req.TagNumber == nil {
-		return "lawNo, anchor, tagNumber は必須です", true
-	}
-	if *req.TagNumber < 0 || *req.TagNumber > 7 {
-		return "tagNumber は 0〜7 で指定してください", true
-	}
-	uuid, err := s.store.CreateTag(*req.LawNo, *req.Anchor, *req.TagNumber)
-	if err != nil {
-		return mcpToolError(err)
-	}
-	s.publish("tags", nil, nil)
-	return mcpToolJSON(map[string]any{"uuid": uuid})
-}
-
-func (s *Server) toolRemoveTag(_ context.Context, raw json.RawMessage) (string, bool) {
-	var args struct {
-		UUID string `json:"uuid"`
-	}
-	if err := decodeMCPArgs(raw, &args); err != nil {
-		return mcpToolError(err)
-	}
-	if args.UUID == "" {
-		return "uuid は必須です", true
-	}
-	ok, err := s.store.SoftDeleteTag(args.UUID)
-	if err != nil {
-		return mcpToolError(err)
-	}
-	if !ok {
-		return "指定されたタグ付与が見つかりません", true
-	}
-	s.publish("tags", nil, nil)
-	return mcpToolJSON(map[string]any{"uuid": args.UUID, "deleted": true})
-}
-
-func (s *Server) toolRenameTag(_ context.Context, raw json.RawMessage) (string, bool) {
-	var req struct {
-		TagNumber *int    `json:"tagNumber"`
-		Title     *string `json:"title"`
-	}
-	if err := decodeMCPArgs(raw, &req); err != nil {
-		return mcpToolError(err)
-	}
-	if req.TagNumber == nil || req.Title == nil || strings.TrimSpace(*req.Title) == "" {
-		return "tagNumber と title は必須です", true
-	}
-	ok, err := s.store.UpdateTagEntityTitle(*req.TagNumber, strings.TrimSpace(*req.Title))
-	if err != nil {
-		return mcpToolError(err)
-	}
-	if !ok {
-		return "指定されたタグ定義が見つかりません", true
-	}
-	s.publish("tags", nil, nil)
-	return mcpToolJSON(map[string]any{"tagNumber": *req.TagNumber, "title": strings.TrimSpace(*req.Title), "updated": true})
 }
 
 func (s *Server) toolListFolders(_ context.Context, raw json.RawMessage) (string, bool) {
